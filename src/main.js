@@ -9,7 +9,9 @@ const PRESETS = {
   hvac_chiller: { mode: 'design', config: 'shell_1_2',       Th_in: 75,  Th_out: 45,  Tc_in: 12, Tc_out: 28,  U: 850,  Q: 45,  A_rating: 4.0,  Ch: 1.5, Cc: 2.8 },
   temp_cross:   { mode: 'design', config: 'double_parallel', Th_in: 130, Th_out: 60,  Tc_in: 20, Tc_out: 75,  U: 600,  Q: 90,  A_rating: 8.0,  Ch: 2.0, Cc: 2.0 },
   equal_dt:     { mode: 'design', config: 'double_counter',  Th_in: 150, Th_out: 90,  Tc_in: 30, Tc_out: 90,  U: 500,  Q: 100, A_rating: 6.0,  Ch: 1.7, Cc: 1.7 },
-  rating_demo:  { mode: 'rating', config: 'double_counter',  Th_in: 160, Th_out: 90,  Tc_in: 25, Tc_out: 70,  U: 650,  Q: 120, A_rating: 12.0, Ch: 2.5, Cc: 3.2 }
+  rating_demo:     { mode: 'rating', config: 'double_counter',    Th_in: 160, Th_out: 90,  Tc_in: 25, Tc_out: 70,  U: 650,  Q: 120, A_rating: 12.0, Ch: 2.5, Cc: 3.2 },
+  condenser_steam: { mode: 'design', config: 'condenser',         Th_in: 100, Th_out: 100, Tc_in: 25, Tc_out: 65,  U: 1800, Q: 250, A_rating: 6.0,  Ch: 9.9, Cc: 6.2 },
+  radiator_cross:  { mode: 'design', config: 'crossflow_unmixed', Th_in: 95,  Th_out: 75,  Tc_in: 30, Tc_out: 55,  U: 160,  Q: 40,  A_rating: 8.0,  Ch: 2.0, Cc: 1.6 }
 };
 
 const els = {
@@ -63,6 +65,18 @@ const els = {
   chartFlux: document.getElementById('chartFlux'),
   chart1Meta: document.getElementById('chart1Meta'),
   chart2Meta: document.getElementById('chart2Meta'),
+  chart2Title: document.getElementById('chart2Title'),
+  chart2Caption: document.getElementById('chart2Caption'),
+  useFoulingCalc: document.getElementById('useFoulingCalc'),
+  foulingControls: document.getElementById('foulingControls'),
+  sliderHi: document.getElementById('sliderHi'),
+  sliderHo: document.getElementById('sliderHo'),
+  sliderRf: document.getElementById('sliderRf'),
+  valHi: document.getElementById('valHi'),
+  valHo: document.getElementById('valHo'),
+  valRf: document.getElementById('valRf'),
+  valUClean: document.getElementById('valUClean'),
+  valUDrop: document.getElementById('valUDrop'),
   btnPause: document.getElementById('btnPause'),
   btnQuiz: document.getElementById('btnQuiz'),
   btnExportReport: document.getElementById('btnExportReport'),
@@ -100,10 +114,11 @@ function syncModeButtons() {
   });
   els.designInputsBox.classList.toggle('hidden', appMode !== 'design');
   els.ratingInputsBox.classList.toggle('hidden', appMode !== 'rating');
-  els.sliderThOut.disabled = appMode === 'rating';
-  els.sliderTcOut.disabled = appMode === 'rating';
-  els.sliderThOut.classList.toggle('opacity-40', appMode === 'rating');
-  els.sliderTcOut.classList.toggle('opacity-40', appMode === 'rating');
+  const cfgNow = els.configSelect.value;
+  els.sliderThOut.disabled = appMode === 'rating' || cfgNow === 'condenser';
+  els.sliderTcOut.disabled = appMode === 'rating' || cfgNow === 'boiler';
+  els.sliderThOut.classList.toggle('opacity-40', appMode === 'rating' || cfgNow === 'condenser');
+  els.sliderTcOut.classList.toggle('opacity-40', appMode === 'rating' || cfgNow === 'boiler');
   els.badgeAutoTh.classList.toggle('hidden', appMode !== 'rating');
   els.badgeAutoTc.classList.toggle('hidden', appMode !== 'rating');
   els.mAreaLbl.textContent = appMode === 'design' ? 'Luas Diperlukan (A)' : 'Luas Sedia Ada (A)';
@@ -184,8 +199,8 @@ function renderCalculationTab(params, res) {
       <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200">
         <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-2">2. Imbangan Tenaga Bendalir</h3>
         <div class="space-y-1.5 text-xs font-mono text-slate-800">
-          <div class="flex justify-between"><span>Kapasiti Panas (C<sub>h</sub>)</span><strong>${res.effCh.toFixed(2)} kW/K</strong></div>
-          <div class="flex justify-between"><span>Kapasiti Sejuk (C<sub>c</sub>)</span><strong>${res.effCc.toFixed(2)} kW/K</strong></div>
+          <div class="flex justify-between"><span>Kapasiti Panas (C<sub>h</sub>)</span><strong>${Number.isFinite(res.effCh) ? res.effCh.toFixed(2) + ' kW/K' : '∞ (Fasa Malar)'}</strong></div>
+          <div class="flex justify-between"><span>Kapasiti Sejuk (C<sub>c</sub>)</span><strong>${Number.isFinite(res.effCc) ? res.effCc.toFixed(2) + ' kW/K' : '∞ (Fasa Malar)'}</strong></div>
           <div class="flex justify-between"><span>Nisbah Kapasiti (C<sub>r</sub>)</span><strong>${res.Cr.toFixed(3)}</strong></div>
           <div class="flex justify-between"><span>Beban Haba (Q̇)</span><strong>${res.effQ.toFixed(1)} kW</strong></div>
         </div>
@@ -335,15 +350,39 @@ function renderCompareTab(params, activeRes) {
 }
 
 function update() {
+  const cfg = els.configSelect.value;
+  const isCondenser = cfg === 'condenser';
+  const isBoiler = cfg === 'boiler';
+
+  // Progressive Disclosure: Kalkulator U & Fouling (Rf)
+  const useFouling = els.useFoulingCalc.checked;
+  els.foulingControls.classList.toggle('opacity-50', !useFouling);
+  els.foulingControls.classList.toggle('pointer-events-none', !useFouling);
+  els.sliderU.disabled = useFouling;
+  els.sliderU.classList.toggle('opacity-40', useFouling);
+  if (useFouling) {
+    const hi = Number(els.sliderHi.value);
+    const ho = Number(els.sliderHo.value);
+    const rf = Number(els.sliderRf.value) * 1e-4;
+    const uClean = 1 / (1 / hi + 1 / ho);
+    const uFouled = Math.max(50, Math.min(2500, Math.round(1 / (1 / hi + 1 / ho + rf))));
+    els.valHi.textContent = hi;
+    els.valHo.textContent = ho;
+    els.valRf.textContent = (rf * 1e4).toFixed(1);
+    els.valUClean.textContent = `${Math.round(uClean)} W/m²K`;
+    els.valUDrop.textContent = `-${(((uClean - uFouled) / uClean) * 100).toFixed(0)}%`;
+    els.sliderU.value = uFouled;
+  }
+
   let Th_in = Number(els.sliderThIn.value);
-  let Th_out = Number(els.sliderThOut.value);
+  let Th_out = isCondenser ? Th_in : Number(els.sliderThOut.value);
   let Tc_in = Number(els.sliderTcIn.value);
-  let Tc_out = Number(els.sliderTcOut.value);
+  let Tc_out = isBoiler ? Tc_in : Number(els.sliderTcOut.value);
 
   // Kawalan integriti suhu pada Mod Reka Bentuk
   if (appMode === 'design') {
-    if (Th_out >= Th_in) { Th_out = Th_in - 2; els.sliderThOut.value = Th_out; }
-    if (Tc_out <= Tc_in) { Tc_out = Tc_in + 2; els.sliderTcOut.value = Tc_out; }
+    if (!isCondenser && Th_out >= Th_in) { Th_out = Th_in - 2; els.sliderThOut.value = Th_out; }
+    if (!isBoiler && Tc_out <= Tc_in) { Tc_out = Tc_in + 2; els.sliderTcOut.value = Tc_out; }
   }
 
   const params = {
@@ -438,7 +477,7 @@ function update() {
   });
 });
 
-['toggleCallouts', 'toggleFlux'].forEach(id => {
+['toggleCallouts', 'toggleFlux', 'useFoulingCalc', 'sliderHi', 'sliderHo', 'sliderRf'].forEach(id => {
   els[id].addEventListener('input', update);
 });
 

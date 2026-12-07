@@ -265,8 +265,8 @@ export function generateHexReportHTML(params, res) {
   <div class="intent-box">
     <h3>Ringkasan Konfigurasi &amp; Sasaran Terma</h3>
     <ul>
-      <li><strong>Aliran Panas:</strong> T<sub>h,in</sub> = ${params.Th_in}°C → T<sub>h,out</sub> = ${res.Th_out.toFixed(1)}°C (Kapasiti haba C<sub>h</sub> = ${res.effCh.toFixed(2)} kW/K).</li>
-      <li><strong>Aliran Sejuk:</strong> T<sub>c,in</sub> = ${params.Tc_in}°C → T<sub>c,out</sub> = ${res.Tc_out.toFixed(1)}°C (Kapasiti haba C<sub>c</sub> = ${res.effCc.toFixed(2)} kW/K).</li>
+      <li><strong>Aliran Panas:</strong> T<sub>h,in</sub> = ${params.Th_in}°C → T<sub>h,out</sub> = ${res.Th_out.toFixed(1)}°C (Kapasiti haba C<sub>h</sub> = ${Number.isFinite(res.effCh) ? res.effCh.toFixed(2) + ' kW/K' : '∞ (Kondensasi)'}).</li>
+      <li><strong>Aliran Sejuk:</strong> T<sub>c,in</sub> = ${params.Tc_in}°C → T<sub>c,out</sub> = ${res.Tc_out.toFixed(1)}°C (Kapasiti haba C<sub>c</sub> = ${Number.isFinite(res.effCc) ? res.effCc.toFixed(2) + ' kW/K' : '∞ (Pendidihan)'}).</li>
       <li><strong>Spesifikasi Perkakas:</strong> ${res.meta.name} dengan U = ${params.U} W/m²·K, OD = ${(params.tubeOD * 1000).toFixed(1)} mm, N<sub>t</sub> = ${params.tubeCount} tiub.</li>
     </ul>
   </div>
@@ -314,7 +314,7 @@ export function generateHexReportHTML(params, res) {
       LMTD = <span class="mono">${res.isInvalid ? 'RALAT' : res.lmtd.toFixed(2) + ' °C'}</span> &nbsp;|&nbsp;
       AMTD = <span class="mono">${res.amtd.toFixed(2)} °C (+${res.amtdError.toFixed(1)}%)</span></p>
     <p><strong>b) Faktor Pembetulan F &amp; Imbangan Tenaga:</strong><br/>
-      P = <span class="mono">${res.P.toFixed(3)}</span> &nbsp;|&nbsp; R = <span class="mono">${res.R.toFixed(3)}</span> &nbsp;|&nbsp;
+      P = <span class="mono">${res.P.toFixed(3)}</span> &nbsp;|&nbsp; R = <span class="mono">${Number.isFinite(res.R) ? res.R.toFixed(3) : '∞'}</span> &nbsp;|&nbsp;
       F = <span class="mono">${res.isInvalidF ? 'ASIMPTOT' : res.F.toFixed(3)}</span> &nbsp;|&nbsp;
       ΔT<sub>lm,eff</sub> = F·LMTD = <span class="mono">${res.lmtdEff.toFixed(2)} °C</span></p>
     <p><strong>c) Saiz Fizikal &amp; Anggaran Kos (RM 1,200/m²):</strong><br/>

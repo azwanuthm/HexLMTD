@@ -108,6 +108,8 @@ export class HexLMTDSim {
     // 2. Lukis Geometri Khusus Mengikut Konfigurasi
     if (results.meta.isShell) {
       this.drawShellAndTube(W, H, b, params, results, options);
+    } else if (results.meta.isCross) {
+      this.drawCrossFlow(W, H, b, params, results, options);
     } else {
       this.drawDoublePipe(W, H, b, params, results, options);
     }
@@ -232,7 +234,8 @@ export class HexLMTDSim {
     ctx.fillStyle = isParallel ? '#0284c7' : '#059669';
     ctx.font = 'bold 10px Inter, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(isParallel ? 'ANULUS SEJUK: → → ALIRAN SELARI → →' : 'ANULUS SEJUK: ← ← ALIRAN BERLAWANAN ← ←', (b.x1 + b.x2) / 2, outerTop + outerH + 15);
+    const phaseTxt = results.meta.phase === 'condenser' ? 'KONDENSER STIM (T_h MALAR, Cr = 0)' : (results.meta.phase === 'boiler' ? 'PENDIDIH / BOILER (T_c MALAR, Cr = 0)' : (isParallel ? 'ANULUS SEJUK: → → ALIRAN SELARI → →' : 'ANULUS SEJUK: ← ← ALIRAN BERLAWANAN ← ←'));
+    ctx.fillText(phaseTxt, (b.x1 + b.x2) / 2, outerTop + outerH + 15);
     ctx.restore();
   }
 
@@ -369,6 +372,80 @@ export class HexLMTDSim {
     ctx.restore();
   }
 
+  // =========================================================================
+  // VISUALISASI 3: ALIRAN SILANG (RADIATOR / GEGELUNG BERSIRIP — BOTH UNMIXED)
+  // =========================================================================
+  drawCrossFlow(W, H, b, params, results, options) {
+    const { ctx } = this;
+    const boxH = Math.min(176, H * 0.39);
+    const topY = b.midY - boxH / 2;
+    const botY = b.midY + boxH / 2;
+
+    // Bingkai radiator / sirip berselang-seli
+    ctx.save();
+    const bgGrad = ctx.createLinearGradient(0, botY, 0, topY);
+    const cCin = tempToRGB(params.Tc_in);
+    const cCout = tempToRGB(results.Tc_out);
+    bgGrad.addColorStop(0, `rgba(${cCin.r},${cCin.g},${cCin.b},0.22)`);
+    bgGrad.addColorStop(1, `rgba(${cCout.r},${cCout.g},${cCout.b},0.24)`);
+    ctx.fillStyle = bgGrad;
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 2;
+    ctx.fillRect(b.x1, topY, b.pipeW, boxH);
+    ctx.strokeRect(b.x1, topY, b.pipeW, boxH);
+
+    // Sirip menegak (fins) untuk saluran udara unmixed
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.32)'; ctx.lineWidth = 1;
+    for (let i = 1; i < 12; i++) {
+      const fx = b.x1 + (i / 12) * b.pipeW;
+      ctx.beginPath(); ctx.moveTo(fx, topY); ctx.lineTo(fx, botY); ctx.stroke();
+    }
+
+    // 4 Tiub Mendatar Panas (Kiri -> Kanan)
+    const nTubes = 4;
+    const hotGrad = ctx.createLinearGradient(b.x1, 0, b.x2, 0);
+    const cHin = tempToRGB(params.Th_in);
+    const cHout = tempToRGB(results.Th_out);
+    hotGrad.addColorStop(0, `rgba(${cHin.r},${cHin.g},${cHin.b},0.85)`);
+    hotGrad.addColorStop(1, `rgba(${cHout.r},${cHout.g},${cHout.b},0.75)`);
+
+    for (let t = 0; t < nTubes; t++) {
+      const ty = topY + ((t + 0.5) / nTubes) * boxH;
+      ctx.fillStyle = hotGrad;
+      ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 1.4;
+      ctx.fillRect(b.x1 - 12, ty - 8, b.pipeW + 24, 16);
+      ctx.strokeRect(b.x1 - 12, ty - 8, b.pipeW + 24, 16);
+    }
+
+    // Zarah Panas dalam 4 Tiub Mendatar (Kiri -> Kanan)
+    for (const p of this.hotParticles) {
+      if (!options.isPaused) { p.xi += p.speed; if (p.xi > 1) p.xi -= 1; }
+      const tubeIdx = Math.floor(p.lane * nTubes) % nTubes;
+      const ty = topY + ((tubeIdx + 0.5) / nTubes) * boxH;
+      const px = b.x1 + p.xi * b.pipeW;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px - 9, ty); ctx.lineTo(px, ty); ctx.stroke();
+    }
+
+    // Zarah Udara Sejuk Melintang (Bawah -> Atas, 90° berserenjang!)
+    for (const p of this.coldParticles) {
+      if (!options.isPaused) { p.xi += p.speed * 1.15; if (p.xi > 1) p.xi -= 1; }
+      const localTc = params.Tc_in + p.xi * (results.Tc_out - params.Tc_in);
+      const rgb = tempToRGB(localTc);
+      const px = b.x1 + p.lane * b.pipeW;
+      const py = botY - p.xi * boxH;
+      ctx.strokeStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},0.90)`;
+      ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(px, py + 11); ctx.lineTo(px, py); ctx.stroke();
+    }
+
+    // Label Masuk/Keluar
+    ctx.font = 'bold 9.5px ui-monospace, monospace';
+    this.drawPill(b.x1 - 4, topY - 22, `Tiub Panas: ${params.Th_in}°C → ${results.Th_out.toFixed(1)}°C`, '#dc2626', '#fef2f2');
+    this.drawPill((b.x1 + b.x2) / 2, botY + 24, `↑ ↑ Udara Masuk: ${params.Tc_in}°C ↑ ↑`, '#0284c7', '#f0f9ff');
+    this.drawPill((b.x1 + b.x2) / 2 + 120, topY - 22, `↑ Udara Keluar: ${results.Tc_out.toFixed(1)}°C`, '#0284c7', '#f0f9ff');
+    ctx.restore();
+  }
+
   drawArrow(x1, y1, x2, y2, width, color) {
     const { ctx } = this;
     const head = 4.5 + width;
@@ -462,7 +539,7 @@ export class HexLMTDSim {
 
     this.drawCard(
       W * 0.68, H * 0.09, b.x1 + 14, b.midY,
-      res.meta.isShell ? '1-SHELL, 2-TUBE PASS (FAKTOR F)' : (res.meta.isParallel ? 'TIUB BERGANDA SELARI' : 'TIUB BERGANDA BERLAWANAN'),
+      res.meta.isShell ? '1-SHELL, 2-TUBE PASS (FAKTOR F)' : (res.meta.isCross ? 'ALIRAN SILANG (BOTH UNMIXED)' : (res.meta.phase ? res.meta.name.toUpperCase() : (res.meta.isParallel ? 'TIUB BERGANDA SELARI' : 'TIUB BERGANDA BERLAWANAN'))),
       m1,
       res.isInvalid ? 'Semak pelanggaran suhu / asimptot' : `LMTD Berkesan = ${quizMode ? '???' : res.lmtdEff.toFixed(1) + '°C'}`,
       accent1

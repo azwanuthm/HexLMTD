@@ -96,6 +96,12 @@
             <button data-preset="rating_demo" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
               Analisis ε-NTU<span class="block text-[10px] opacity-80">Mod Rating • 12m²</span>
             </button>
+            <button data-preset="condenser_steam" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Kondenser Stim<span class="block text-[10px] opacity-80">Fasa Cr=0 • Isoterma</span>
+            </button>
+            <button data-preset="radiator_cross" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Radiator Kereta<span class="block text-[10px] opacity-80">Aliran Silang • Udara</span>
+            </button>
           </div>
         </div>
 
@@ -113,7 +119,10 @@
             <select id="configSelect" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
               <option value="double_counter">Tiub Berganda — Aliran Berlawanan (F = 1.00)</option>
               <option value="double_parallel">Tiub Berganda — Aliran Selari (F = 1.00)</option>
-              <option value="shell_1_2">1-Shell, 2n-Tube Pass (F Dikira Automatik)</option>
+              <option value="shell_1_2">1-Shell, 2n-Tube Pass (F Automatik)</option>
+              <option value="crossflow_unmixed">Aliran Silang — Radiator / Bersirip (Both Unmixed)</option>
+              <option value="condenser">Perubahan Fasa — Kondenser (T_h Malar, Cr = 0)</option>
+              <option value="boiler">Perubahan Fasa — Pendidih / Boiler (T_c Malar, Cr = 0)</option>
             </select>
           </div>
         </div>
@@ -164,6 +173,39 @@
               <span id="valU" class="font-bold font-mono text-amber-700">600 W/m²K</span>
             </div>
             <input type="range" id="sliderU" min="50" max="2500" value="600" step="10" class="w-full" />
+            <!-- Progressive Disclosure: Kalkulator Rintangan Terma & Fouling (Rf) -->
+            <details id="foulingAccordion" class="mt-1.5 rounded-lg border border-amber-200 bg-amber-50/50 px-2.5 py-1.5">
+              <summary class="cursor-pointer text-[11px] font-bold text-amber-800 select-none flex items-center justify-between">
+                <span>⚙ Kalkulator U &amp; Fouling (R<sub>f</sub>)</span>
+                <span class="text-[9.5px] font-normal text-amber-700">Pilihan Lanjutan</span>
+              </summary>
+              <div class="mt-2 pt-2 border-t border-amber-200/70 space-y-2 text-[10.5px]">
+                <label class="flex items-center gap-1.5 font-semibold text-amber-900 cursor-pointer">
+                  <input type="checkbox" id="useFoulingCalc" class="rounded text-amber-600" />
+                  Kira U daripada h<sub>i</sub>, h<sub>o</sub> &amp; Fouling R<sub>f</sub>
+                </label>
+                <div id="foulingControls" class="space-y-1.5 opacity-50 pointer-events-none transition">
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <div class="flex justify-between"><span>h<sub>i</sub> (W/m²K)</span><strong id="valHi" class="font-mono">1800</strong></div>
+                      <input type="range" id="sliderHi" min="100" max="6000" value="1800" step="50" class="w-full" />
+                    </div>
+                    <div>
+                      <div class="flex justify-between"><span>h<sub>o</sub> (W/m²K)</span><strong id="valHo" class="font-mono">1200</strong></div>
+                      <input type="range" id="sliderHo" min="50" max="5000" value="1200" step="50" class="w-full" />
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between"><span>Jumlah Fouling R<sub>f,tot</sub> (×10⁻⁴ m²K/W)</span><strong id="valRf" class="font-mono text-rose-700">2.0</strong></div>
+                    <input type="range" id="sliderRf" min="0" max="15" value="2.0" step="0.5" class="w-full" />
+                  </div>
+                  <div class="flex justify-between items-center text-[10px] bg-white/80 rounded px-2 py-1 border border-amber-200">
+                    <span>U<sub>bersih</sub>: <strong id="valUClean" class="font-mono text-emerald-700">-</strong></span>
+                    <span>Susut Fouling: <strong id="valUDrop" class="font-mono text-rose-700">-</strong></span>
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- Input Mod Reka Bentuk -->
@@ -264,11 +306,11 @@
         <!-- Graf 2: Taburan Fluks Haba Tempatan q"(x) vs AMTD -->
         <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
           <div class="flex justify-between items-center mb-1">
-            <h3 class="text-xs font-bold text-slate-700">Fluks Haba Tempatan q"(x)</h3>
+            <h3 id="chart2Title" class="text-xs font-bold text-slate-700">Fluks Haba Tempatan q"(x)</h3>
             <span id="chart2Meta" class="text-[10px] font-mono font-semibold text-amber-600">Ralat AMTD: -</span>
           </div>
           <canvas id="chartFlux" height="125" class="w-full"></canvas>
-          <p class="text-[10px] text-slate-500 mt-1 leading-tight">Garis putus merah = anggaran AMTD (sentiasa ≥ LMTD sebenar).</p>
+          <p id="chart2Caption" class="text-[10px] text-slate-500 mt-1 leading-tight">Garis putus merah = anggaran AMTD (sentiasa ≥ LMTD sebenar).</p>
         </div>
 
         <!-- Kad Metrik Kejuruteraan Gelap -->

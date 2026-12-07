@@ -1,12 +1,41 @@
-// Enjin Fizik Penukar Haba: LMTD, Faktor Pembetulan F(P,R) Automatik & Kaedah ε-NTU
+// Enjin Fizik Penukar Haba (v5): LMTD, Faktor F Automatik, Aliran Silang, Perubahan Fasa (Cr=0) & ε-NTU
 
 export const CONFIG_META = {
-  double_counter:  { name: 'Tiub Berganda (Berlawanan)', short: 'Berlawanan', isParallel: false, isShell: false },
-  double_parallel: { name: 'Tiub Berganda (Selari)',     short: 'Selari',     isParallel: true,  isShell: false },
-  shell_1_2:       { name: '1-Shell, 2n-Tube Pass',      short: '1-2 Shell',  isParallel: false, isShell: true  }
+  double_counter:    { name: 'Tiub Berganda (Berlawanan)',      short: 'Berlawanan',  isParallel: false, isShell: false, isCross: false, phase: null },
+  double_parallel:   { name: 'Tiub Berganda (Selari)',          short: 'Selari',      isParallel: true,  isShell: false, isCross: false, phase: null },
+  shell_1_2:         { name: '1-Shell, 2n-Tube Pass',           short: '1-2 Shell',   isParallel: false, isShell: true,  isCross: false, phase: null },
+  crossflow_unmixed: { name: 'Aliran Silang (Both Unmixed)',    short: 'Silang',      isParallel: false, isShell: false, isCross: true,  phase: null },
+  condenser:         { name: 'Kondenser Stim (Perubahan Fasa)', short: 'Kondenser',   isParallel: false, isShell: false, isCross: false, phase: 'condenser' },
+  boiler:            { name: 'Pendidih / Boiler (Perubahan Fasa)', short: 'Pendidih', isParallel: false, isShell: false, isCross: false, phase: 'boiler' }
 };
 
-// Kira Faktor Pembetulan F secara analitikal bagi 1-Shell, 2n-Tube Pass (Incropera / Çengel)
+// Kira keberkesanan ε bagi mana-mana konfigurasi (Çengel Jadual 11-4 / Incropera Jadual 11.3)
+export function evalEffectiveness(config, NTU, Cr) {
+  if (NTU <= 0) return 0;
+  const meta = CONFIG_META[config];
+  // Perubahan fasa (Cr = 0): semua konfigurasi mematuhi ε = 1 - exp(-NTU)
+  if (meta.phase || Cr < 1e-4) {
+    return 1 - Math.exp(-NTU);
+  }
+  if (config === 'double_counter') {
+    if (Math.abs(Cr - 1.0) < 1e-4) return NTU / (1 + NTU);
+    const eTerm = Math.exp(-NTU * (1 - Cr));
+    return (1 - eTerm) / (1 - Cr * eTerm);
+  }
+  if (config === 'double_parallel') {
+    return (1 - Math.exp(-NTU * (1 + Cr))) / (1 + Cr);
+  }
+  if (config === 'shell_1_2') {
+    const root = Math.sqrt(1 + Cr * Cr);
+    const eTerm = Math.exp(-NTU * root);
+    return 2 / (1 + Cr + root * ((1 + eTerm) / Math.max(1e-6, 1 - eTerm)));
+  }
+  // Aliran Silang (Both Unmixed) — korelasi piawai Incropera / Çengel
+  const inner = Math.exp(-Cr * Math.pow(NTU, 0.78)) - 1;
+  return 1 - Math.exp((1 / Cr) * Math.pow(NTU, 0.22) * inner);
+}
+
+// Kira Faktor Pembetulan F bagi 1-Shell 2n-Tube Pass secara analitikal
 export function calculateCorrectionFactorF(Th_in, Th_out, Tc_in, Tc_out) {
   const denomP = Th_in - Tc_in;
   const denomR = Tc_out - Tc_in;
@@ -48,19 +77,51 @@ export function calculateCorrectionFactorF(Th_in, Th_out, Tc_in, Tc_out) {
   return { P, R, F, isInvalidF: false, isUnstableF: F < 0.75 };
 }
 
-export function calculateLMTDValue(dT1, dT2) {
-  if (dT1 <= 0 || dT2 <= 0) {
-    return { lmtd: 0, isInvalid: true, isSpecial: false };
+// Kira Faktor F bagi Aliran Silang (Both Unmixed) melalui penyongsangan tepat NTU_cross vs NTU_counter
+export function calculateCrossFlowF(Th_in, Th_out, Tc_in, Tc_out) {
+  const denomP = Th_in - Tc_in;
+  const denomR = Tc_out - Tc_in;
+  if (denomP <= 0.01 || denomR <= 0.01) return { P: 0, R: 0, F: 1.0, isInvalidF: false, isUnstableF: false };
+
+  const P = (Tc_out - Tc_in) / denomP;
+  const R = (Th_in - Th_out) / denomR;
+  if (P <= 0 || P >= 1) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
+
+  // Cari ε dan Cr yang sepadan (ε = max(P, P*R), Cr = min(R, 1/R))
+  const epsTarget = Math.max(P, P * R);
+  const Cr = R <= 1 ? R : 1 / R;
+  if (epsTarget >= 0.995) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
+
+  // Cari NTU_cross secara bisection (0 .. 30)
+  let lo = 0.0001, hi = 30;
+  if (evalEffectiveness('crossflow_unmixed', hi, Cr) < epsTarget) {
+    return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
   }
-  if (Math.abs(dT1 - dT2) < 0.01) {
-    return { lmtd: dT1, isInvalid: false, isSpecial: true };
+  for (let i = 0; i < 32; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (evalEffectiveness('crossflow_unmixed', mid, Cr) < epsTarget) lo = mid; else hi = mid;
   }
-  const lmtd = (dT1 - dT2) / Math.log(dT1 / dT2);
-  return { lmtd, isInvalid: false, isSpecial: false };
+  const ntuCross = 0.5 * (lo + hi);
+
+  // Cari NTU_counter secara analitikal tepat
+  let ntuCounter = 0;
+  if (Math.abs(Cr - 1.0) < 1e-4) {
+    ntuCounter = epsTarget / (1 - epsTarget);
+  } else {
+    ntuCounter = (1 / (Cr - 1)) * Math.log((epsTarget - 1) / (epsTarget * Cr - 1));
+  }
+
+  const F = Math.min(1.0, Math.max(0, ntuCounter / Math.max(1e-6, ntuCross)));
+  if (!Number.isFinite(F) || F <= 0) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
+  return { P, R, F, isInvalidF: false, isUnstableF: F < 0.75 };
 }
 
-// Fungsi bentuk suhu analitikal sebenar sepanjang x/L (0 .. 1)
-// Mematuhi ΔT(x) = ΔT1 * (ΔT2 / ΔT1)^(x/L)
+export function calculateLMTDValue(dT1, dT2) {
+  if (dT1 <= 0 || dT2 <= 0) return { lmtd: 0, isInvalid: true, isSpecial: false };
+  if (Math.abs(dT1 - dT2) < 0.01) return { lmtd: dT1, isInvalid: false, isSpecial: true };
+  return { lmtd: (dT1 - dT2) / Math.log(dT1 / dT2), isInvalid: false, isSpecial: false };
+}
+
 export function evalProfileAt(xi, Th_in, Th_out, Tc_in, Tc_out, isParallel, dT1, dT2) {
   let s = xi;
   if (dT1 > 0 && dT2 > 0) {
@@ -80,64 +141,70 @@ export function calculateHeatExchanger(params) {
   const { mode, config, Th_in, Tc_in, U, Q, A_rating, Ch, Cc, tubeOD, tubeCount } = params;
   const meta = CONFIG_META[config];
 
-  let Th_out = params.Th_out;
-  let Tc_out = params.Tc_out;
-  let effQ = Q; // kW
+  let Th_out = meta.phase === 'condenser' ? Th_in : params.Th_out;
+  let Tc_out = meta.phase === 'boiler' ? Tc_in : params.Tc_out;
+  let effQ = Q;
   let epsilon = 0, NTU = 0, Cr = 0, Cmin = 0, Cmax = 0;
 
-  // 1. Jika Mod Rating (Analisis ε-NTU), kira suhu keluar & Q sebenar dahulu
+  // 1. Mod Rating (ε-NTU) vs Mod Reka Bentuk (LMTD)
   if (mode === 'rating') {
-    Cmin = Math.min(Ch, Cc);
-    Cmax = Math.max(Ch, Cc);
-    Cr = Cmin / Cmax;
-    NTU = (U * A_rating) / (Cmin * 1000);
-
-    if (config === 'double_counter') {
-      if (Math.abs(Cr - 1.0) < 1e-4) {
-        epsilon = NTU / (1 + NTU);
-      } else {
-        const eTerm = Math.exp(-NTU * (1 - Cr));
-        epsilon = (1 - eTerm) / (1 - Cr * eTerm);
-      }
-    } else if (config === 'double_parallel') {
-      epsilon = (1 - Math.exp(-NTU * (1 + Cr))) / (1 + Cr);
+    if (meta.phase === 'condenser') {
+      Cmin = Cc; Cmax = Infinity; Cr = 0;
+    } else if (meta.phase === 'boiler') {
+      Cmin = Ch; Cmax = Infinity; Cr = 0;
     } else {
-      // 1-Shell, 2n-Tube Pass tepat (Incropera / Çengel)
-      const root = Math.sqrt(1 + Cr * Cr);
-      const eTerm = Math.exp(-NTU * root);
-      epsilon = 2 / (1 + Cr + root * ((1 + eTerm) / Math.max(1e-6, 1 - eTerm)));
+      Cmin = Math.min(Ch, Cc);
+      Cmax = Math.max(Ch, Cc);
+      Cr = Cmin / Cmax;
     }
-    epsilon = Math.max(0, Math.min(0.999, epsilon));
-    effQ = epsilon * Cmin * (Th_in - Tc_in); // kW
-    Th_out = Th_in - effQ / Ch;
-    Tc_out = Tc_in + effQ / Cc;
+    NTU = (U * A_rating) / (Cmin * 1000);
+    epsilon = Math.max(0, Math.min(0.999, evalEffectiveness(config, NTU, Cr)));
+    effQ = epsilon * Cmin * Math.max(0, Th_in - Tc_in);
+
+    Th_out = meta.phase === 'condenser' ? Th_in : Th_in - effQ / Ch;
+    Tc_out = meta.phase === 'boiler' ? Tc_in : Tc_in + effQ / Cc;
   } else {
-    // Mod Reka Bentuk: kira kapasiti haba tersirat Ch & Cc
-    const dTh = Math.max(0.1, Th_in - Th_out);
-    const dTc = Math.max(0.1, Tc_out - Tc_in);
-    Cmin = Math.min(effQ / dTh, effQ / dTc);
-    Cmax = Math.max(effQ / dTh, effQ / dTc);
-    Cr = Cmin / Math.max(0.001, Cmax);
-    epsilon = (Th_in - Tc_in) > 0.1 ? effQ / (Cmin * (Th_in - Tc_in)) : 0;
+    if (meta.phase === 'condenser') {
+      const dTc = Math.max(0.1, Tc_out - Tc_in);
+      Cmin = effQ / dTc; Cmax = Infinity; Cr = 0;
+    } else if (meta.phase === 'boiler') {
+      const dTh = Math.max(0.1, Th_in - Th_out);
+      Cmin = effQ / dTh; Cmax = Infinity; Cr = 0;
+    } else {
+      const dTh = Math.max(0.1, Th_in - Th_out);
+      const dTc = Math.max(0.1, Tc_out - Tc_in);
+      Cmin = Math.min(effQ / dTh, effQ / dTc);
+      Cmax = Math.max(effQ / dTh, effQ / dTc);
+      Cr = Cmin / Math.max(0.001, Cmax);
+    }
+    epsilon = (Th_in - Tc_in) > 0.1 ? Math.min(1, effQ / (Cmin * (Th_in - Tc_in))) : 0;
   }
 
-  const effCh = mode === 'rating' ? Ch : effQ / Math.max(0.1, Th_in - Th_out);
-  const effCc = mode === 'rating' ? Cc : effQ / Math.max(0.1, Tc_out - Tc_in);
+  const effCh = meta.phase === 'condenser' ? Infinity : (mode === 'rating' ? Ch : effQ / Math.max(0.1, Th_in - Th_out));
+  const effCc = meta.phase === 'boiler' ? Infinity : (mode === 'rating' ? Cc : effQ / Math.max(0.1, Tc_out - Tc_in));
 
-  // 2. Kira ΔT1 dan ΔT2 (Shell-1-2 menggunakan LMTD aliran berlawanan × F)
+  // 2. Beza Suhu Hujung ΔT1 & ΔT2
   const dT1 = meta.isParallel ? (Th_in - Tc_in) : (Th_in - Tc_out);
   const dT2 = meta.isParallel ? (Th_out - Tc_out) : (Th_out - Tc_in);
 
   const lmtdRes = calculateLMTDValue(dT1, dT2);
   const amtd = (dT1 + dT2) / 2;
 
-  // 3. Kira Faktor F Automatik
+  // 3. Faktor Pembetulan F Automatik
   let P = 0, R = 0, F = 1.0, isInvalidF = false, isUnstableF = false;
-  if (meta.isShell && !lmtdRes.isInvalid) {
+  if (meta.phase) {
+    // Perubahan fasa (Cr = 0): F = 1.00 sentiasa (tidak bergantung susunan aliran)
+    P = (Tc_out - Tc_in) / Math.max(0.1, Th_in - Tc_in);
+    R = meta.phase === 'condenser' ? 0 : Infinity;
+    F = 1.0;
+  } else if (meta.isShell && !lmtdRes.isInvalid) {
     const fRes = calculateCorrectionFactorF(Th_in, Th_out, Tc_in, Tc_out);
     P = fRes.P; R = fRes.R; F = fRes.F;
-    isInvalidF = fRes.isInvalidF;
-    isUnstableF = fRes.isUnstableF;
+    isInvalidF = fRes.isInvalidF; isUnstableF = fRes.isUnstableF;
+  } else if (meta.isCross && !lmtdRes.isInvalid) {
+    const fRes = calculateCrossFlowF(Th_in, Th_out, Tc_in, Tc_out);
+    P = fRes.P; R = fRes.R; F = fRes.F;
+    isInvalidF = fRes.isInvalidF; isUnstableF = fRes.isUnstableF;
   } else {
     P = (Tc_out - Tc_in) / Math.max(0.1, Th_in - Tc_in);
     R = (Th_in - Th_out) / Math.max(0.1, Tc_out - Tc_in);
@@ -152,6 +219,7 @@ export function calculateHeatExchanger(params) {
   let area = 0;
   if (mode === 'design') {
     area = (!isInvalid && lmtdEff > 0 && U > 0) ? (effQ * 1000) / (U * lmtdEff) : 0;
+    NTU = (!isInvalid && Cmin > 0) ? (U * area) / (Cmin * 1000) : 0;
   } else {
     area = A_rating;
   }
@@ -160,7 +228,6 @@ export function calculateHeatExchanger(params) {
   const tubeLength = totalPerim > 0 ? area / totalPerim : 0;
   const costRM = area * 1200;
 
-  // Fluks purata LMTD vs AMTD (kW/m²)
   const avgFluxLMTD = isInvalid ? 0 : (U * lmtdEff) / 1000;
   const avgFluxAMTD = isInvalid ? 0 : (U * amtd * F) / 1000;
 
@@ -178,7 +245,7 @@ export function calculateHeatExchanger(params) {
     statusBadge = 'Asimptot F (Gagal)';
     diagnosis = {
       level: 'error',
-      text: `Had Asimptot 1-Shell Pass (P = ${P.toFixed(2)}, R = ${R.toFixed(2)})! Suhu bersilang terlalu tinggi untuk 1 laluan kerang. Reka bentuk memerlukan 2+ shell pass atau Tiub Berganda Berlawanan.`
+      text: `Had Asimptot ${meta.short} (P = ${P.toFixed(2)}, R = ${R.toFixed(2)})! Suhu bersilang terlalu tinggi untuk konfigurasi ini. Gunakan Aliran Berlawanan Tulen atau 2+ shell pass.`
     };
   } else if (lmtdRes.isInvalid) {
     statusBadge = 'Suhu Tidak Sah';
@@ -190,7 +257,7 @@ export function calculateHeatExchanger(params) {
     statusBadge = `F Rendah (${F.toFixed(2)})`;
     diagnosis = {
       level: 'warn',
-      text: `Amaran Faktor F < 0.75 (F = ${F.toFixed(2)})! Penukar haba 1-shell pass berada di zon tidak ekonomik & tidak stabil secara terma. Tambah bilangan shell pass.`
+      text: `Amaran Faktor F < 0.75 (F = ${F.toFixed(2)})! Konfigurasi ${meta.short} berada di zon tidak ekonomik & tidak stabil secara terma.`
     };
   } else if (dT1 < 5 || dT2 < 5) {
     statusBadge = 'Amaran Pinch Point';
@@ -198,24 +265,32 @@ export function calculateHeatExchanger(params) {
       level: 'warn',
       text: `Zon Pinch Point (ΔT min = ${Math.min(dT1, dT2).toFixed(1)}°C < 5°C)! Daya pemandu terma terlalu kecil menyebabkan luas A (${area.toFixed(1)} m²) dan kos bahan melambung tinggi.`
     };
+  } else if (meta.phase) {
+    statusBadge = 'Perubahan Fasa (Cr=0)';
+    diagnosis = {
+      level: 'info',
+      text: meta.phase === 'condenser'
+        ? `Kondenser Isoterma (Cr = 0, F = 1.00): Stim terkondensasi pada suhu malar ${Th_in}°C; keberkesanan mematuhi ε = 1 − exp(−NTU) = ${(epsilon*100).toFixed(1)}%.`
+        : `Pendidih / Boiler Isoterma (Cr = 0, F = 1.00): Bendalir sejuk mendidih pada suhu malar ${Tc_in}°C; keberkesanan mematuhi ε = 1 − exp(−NTU) = ${(epsilon*100).toFixed(1)}%.`
+    };
   } else if (!meta.isParallel && Tc_out > Th_out) {
     statusBadge = 'Temp. Cross Sah';
     diagnosis = {
       level: 'info',
-      text: `Temperature Cross Sah! Bendalir sejuk keluar (${Tc_out.toFixed(1)}°C) lebih panas daripada bendalir panas keluar (${Th_out.toFixed(1)}°C) — kelebihan unik susunan berlawanan.`
+      text: `Temperature Cross Sah! Bendalir sejuk keluar (${Tc_out.toFixed(1)}°C) melebihi suhu keluar panas (${Th_out.toFixed(1)}°C).`
     };
   } else if (lmtdRes.isSpecial) {
     statusBadge = 'Kes Khas ΔT₁=ΔT₂';
     diagnosis = {
       level: 'info',
-      text: `Kes Khas Matematik (ΔT₁ = ΔT₂ = ${dT1.toFixed(1)}°C): Profil suhu ialah dua garis lurus selari sempurna, dan had LMTD = ΔT₁ = AMTD (ralat AMTD = 0%).`
+      text: `Kes Khas Matematik (ΔT₁ = ΔT₂ = ${dT1.toFixed(1)}°C): Profil suhu ialah dua garis lurus selari sempurna, dan LMTD = AMTD (ralat AMTD = 0%).`
     };
   } else {
     diagnosis = {
       level: 'good',
       text: meta.isParallel
         ? `Aliran selari sah, tetapi daya pemandu ΔT menyusut pantas dari ${dT1.toFixed(1)}°C ke ${dT2.toFixed(1)}°C (ralat AMTD = +${amtdError.toFixed(1)}%).`
-        : `Operasi stabil & cekap. Faktor F = ${F.toFixed(2)} menghasilkan LMTD berkesan ${lmtdEff.toFixed(1)}°C dengan luas diperlukan ${area.toFixed(2)} m².`
+        : `Operasi stabil & cekap (${meta.short}). Faktor F = ${F.toFixed(2)} menghasilkan LMTD berkesan ${lmtdEff.toFixed(1)}°C dengan luas diperlukan ${area.toFixed(2)} m².`
     };
   }
 
