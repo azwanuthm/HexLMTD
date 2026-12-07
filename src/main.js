@@ -3,6 +3,17 @@ import { HexLMTDSim } from './simulation.js';
 import { renderHexCharts } from './charts.js';
 import { generateHexReportHTML } from './reportExporter.js';
 
+const PRESET_LABELS = {
+  oil_cooler: 'Penyejuk Minyak',
+  boiler_feed: 'Air Suapan Dandang',
+  hvac_chiller: 'Penyejuk HVAC',
+  temp_cross: 'Temperature Cross',
+  equal_dt: 'Had ΔT₁ = ΔT₂',
+  rating_demo: 'Analisis ε-NTU',
+  condenser_steam: 'Kondenser Stim',
+  radiator_cross: 'Radiator Kereta'
+};
+
 const PRESETS = {
   oil_cooler:      { mode: 'design', config: 'shell_1_2',         hotFluid: 'oil',    coldFluid: 'water',  Th_in: 110, Th_out: 65,  Tc_in: 25, Tc_out: 45,  U: 350,  Q: 85,  A_rating: 8.5,  mh: 0.90, mc: 1.00, nt: 32 },
   boiler_feed:     { mode: 'design', config: 'double_counter',    hotFluid: 'water',  coldFluid: 'water',  Th_in: 210, Th_out: 140, Tc_in: 35, Tc_out: 115, U: 1200, Q: 350, A_rating: 10.0, mh: 1.20, mc: 1.05 },
@@ -60,6 +71,11 @@ const els = {
   centerChart2Caption: document.getElementById('centerChart2Caption'),
   centerTipText: document.getElementById('centerTipText'),
   customBadge: document.getElementById('customBadge'),
+  presetAccordion: document.getElementById('presetAccordion'),
+  activePresetLabel: document.getElementById('activePresetLabel'),
+  tubeGeomSummary: document.getElementById('tubeGeomSummary'),
+  lblCallouts: document.getElementById('lblCallouts'),
+  lblFlux: document.getElementById('lblFlux'),
   diagnosisBox: document.getElementById('diagnosisBox'),
   configBadge: document.getElementById('configBadge'),
   statusBadge: document.getElementById('statusBadge'),
@@ -122,6 +138,7 @@ function syncPresetButtons() {
       : 'preset-btn text-left text-xs p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-medium text-slate-700 transition';
   });
   els.customBadge.classList.toggle('hidden', activePreset !== null);
+  els.activePresetLabel.textContent = activePreset ? PRESET_LABELS[activePreset] : 'Parameter Tersuai';
 }
 
 function syncModeButtons() {
@@ -155,6 +172,7 @@ function syncQuizUI() {
 
 function switchTab(tabName) {
   activeTab = tabName;
+  els.activeContextPill.classList.toggle('hidden', tabName === 'sim');
   ['sim', 'calc', 'compare', 'notes'].forEach(t => {
     document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
   });
@@ -473,6 +491,8 @@ function update() {
   const isDoublePipeCfg = els.configSelect.value === 'double_counter' || els.configSelect.value === 'double_parallel';
   els.tubeCount.classList.toggle('hidden', isDoublePipeCfg);
   els.tubeCountLocked.classList.toggle('hidden', !isDoublePipeCfg);
+  const odMm = Math.round(params.tubeOD * 1000 * 10) / 10;
+  els.tubeGeomSummary.textContent = `${odMm}mm • ${params.tubeCount} Tiub ▾`;
   els.hotFluidSelect.disabled = isCondenser;
   els.hotFluidSelect.classList.toggle('opacity-40', isCondenser);
   els.coldFluidSelect.disabled = isBoiler;
@@ -534,6 +554,7 @@ document.querySelectorAll('.preset-btn').forEach(btn => {
     els.sliderMh.value = p.mh;
     els.sliderMc.value = p.mc;
     if (p.nt) els.tubeCount.value = String(p.nt);
+    if (els.presetAccordion) els.presetAccordion.open = false;
     update();
   });
 });
@@ -553,8 +574,8 @@ els.btnPause.addEventListener('click', () => {
   isPaused = !isPaused;
   els.btnPause.textContent = isPaused ? '▶ Main' : '⏸ Jeda';
   els.btnPause.className = isPaused
-    ? 'text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1.5 rounded-lg hover:bg-emerald-200 transition'
-    : 'text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1.5 rounded-lg hover:bg-amber-200 transition';
+    ? 'text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-md hover:bg-emerald-200 transition'
+    : 'text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-md hover:bg-amber-200 transition';
   update();
 });
 
@@ -582,6 +603,9 @@ function syncCenterView() {
   els.centerSimWrapper.classList.toggle('hidden', isCharts);
   els.centerChartsWrapper.classList.toggle('hidden', !isCharts);
   els.rightChartsWrapper.classList.toggle('hidden', isCharts);
+  els.btnPause.classList.toggle('hidden', isCharts);
+  els.lblCallouts.classList.toggle('hidden', isCharts);
+  els.lblFlux.classList.toggle('hidden', isCharts);
   els.centerTitle.textContent = isCharts ? 'Fokus Graf Analitikal' : 'Visualisasi Aliran 2D';
   els.centerTipText.innerHTML = isCharts
     ? 'Tip: Gerakkan kursor di atas graf besar untuk <strong>Prob Maya Interaktif</strong> (jika Prob Maya aktif)'

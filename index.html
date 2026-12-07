@@ -30,21 +30,6 @@
         <button id="btnQuiz" class="text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg hover:bg-amber-50 hover:border-amber-300 transition">
           👁 Mod Uji Pemahaman
         </button>
-        <button id="btnPause" class="text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1.5 rounded-lg hover:bg-amber-200 transition">
-          ⏸ Jeda
-        </button>
-        <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer bg-slate-100 px-2.5 py-1.5 rounded-lg">
-          <input type="checkbox" id="toggleCallouts" checked class="rounded text-blue-600" />
-          Kad Terapung
-        </label>
-        <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer bg-slate-100 px-2.5 py-1.5 rounded-lg">
-          <input type="checkbox" id="toggleFlux" checked class="rounded text-blue-600" />
-          Anak Panah Fluks
-        </label>
-        <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer bg-slate-100 px-2.5 py-1.5 rounded-lg">
-          <input type="checkbox" id="toggleProbe" checked class="rounded text-blue-600" />
-          Prob Maya
-        </label>
         <button id="btnFullscreen" class="text-xs font-semibold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700 transition">
           Skrin Penuh ↗
         </button>
@@ -67,7 +52,7 @@
           4. Nota Teori
         </button>
       </div>
-      <div id="activeContextPill" class="text-[11px] font-mono text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg"></div>
+      <div id="activeContextPill" class="hidden text-[11px] font-mono text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg"></div>
     </nav>
 
     <!-- TAB 1: SIMULASI & VISUALISASI (3-ZON) -->
@@ -75,13 +60,19 @@
       
       <!-- ZON KIRI: Pratetap, Mod, Konfigurasi & Parameter -->
       <section class="lg:col-span-3 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-3">
-        <!-- Pratetap Kes Industri -->
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Pratetap Kes Industri</h2>
-            <span id="customBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Tersuai</span>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5" id="presetContainer">
+        <!-- Pratetap Kes Industri (Accordion Ringkas) -->
+        <details id="presetAccordion" class="rounded-lg border border-blue-200 bg-blue-50/40 px-2.5 py-2">
+          <summary class="cursor-pointer select-none flex items-center justify-between gap-1 text-xs font-bold text-slate-700 list-none">
+            <span class="flex items-center gap-1.5 truncate">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">1. Pratetap:</span>
+              <span id="activePresetLabel" class="text-blue-700 truncate">Penyejuk Minyak</span>
+            </span>
+            <span class="flex items-center gap-1 shrink-0">
+              <span id="customBadge" class="hidden text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">Tersuai</span>
+              <span class="text-[10px] text-slate-400">▾</span>
+            </span>
+          </summary>
+          <div class="grid grid-cols-2 gap-1.5 mt-2 pt-2 border-t border-blue-100" id="presetContainer">
             <button data-preset="oil_cooler" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
               Penyejuk Minyak<span class="block text-[10px] opacity-80">1-2 Shell-Tube • 85kW</span>
             </button>
@@ -107,7 +98,7 @@
               Radiator Kereta<span class="block text-[10px] opacity-80">Aliran Silang • Udara</span>
             </button>
           </div>
-        </div>
+        </details>
 
         <hr class="border-slate-100" />
 
@@ -272,29 +263,35 @@
             </div>
           </div>
 
-          <!-- Spesifikasi Tiub Fizikal -->
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <div>
-              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Diameter Tiub (OD)</label>
-              <select id="tubeOD" class="w-full text-[11px] border border-slate-300 rounded-md px-2 py-1 bg-white">
-                <option value="0.016">16 mm (5/8")</option>
-                <option value="0.019" selected>19 mm (3/4")</option>
-                <option value="0.0254">25.4 mm (1.0")</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Bilangan Tiub (N<sub>t</sub>)</label>
-              <select id="tubeCount" class="w-full text-[11px] border border-slate-300 rounded-md px-2 py-1 bg-white">
-                <option value="16">16 Tiub</option>
-                <option value="32" selected>32 Tiub</option>
-                <option value="64">64 Tiub</option>
-                <option value="128">128 Tiub</option>
-              </select>
-              <div id="tubeCountLocked" class="hidden text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded-md px-2 py-1">
-                1 Tiub (Paip Berganda)
+          <!-- Progressive Disclosure: Accordion Geometri Tiub (OD & Nt) -->
+          <details id="tubeGeomAccordion" class="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5">
+            <summary class="cursor-pointer text-[11px] font-bold text-slate-700 select-none flex items-center justify-between">
+              <span>⚙ Geometri Tiub (OD &amp; N<sub>t</sub>)</span>
+              <span id="tubeGeomSummary" class="text-[10px] font-mono font-semibold text-slate-500">19mm • 32 Tiub ▾</span>
+            </summary>
+            <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-200/80">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Diameter Tiub (OD)</label>
+                <select id="tubeOD" class="w-full text-[11px] border border-slate-300 rounded-md px-2 py-1 bg-white">
+                  <option value="0.016">16 mm (5/8")</option>
+                  <option value="0.019" selected>19 mm (3/4")</option>
+                  <option value="0.0254">25.4 mm (1.0")</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Bilangan Tiub (N<sub>t</sub>)</label>
+                <select id="tubeCount" class="w-full text-[11px] border border-slate-300 rounded-md px-2 py-1 bg-white">
+                  <option value="16">16 Tiub</option>
+                  <option value="32" selected>32 Tiub</option>
+                  <option value="64">64 Tiub</option>
+                  <option value="128">128 Tiub</option>
+                </select>
+                <div id="tubeCountLocked" class="hidden text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded-md px-2 py-1">
+                  1 Tiub (Paip Berganda)
+                </div>
               </div>
             </div>
-          </div>
+          </details>
         </div>
 
         <!-- Kotak Diagnosis / Sanity Check -->
@@ -317,13 +314,35 @@
           </div>
         </div>
 
+        <!-- Bar Kawalan Kanvas Nipis (Dipindahkan dari Bar Atas supaya lebih kontekstual) -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 mb-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnPause" class="text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-md hover:bg-amber-200 transition">
+              ⏸ Jeda
+            </button>
+            <label id="lblCallouts" class="flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer">
+              <input type="checkbox" id="toggleCallouts" checked class="rounded text-blue-600" />
+              Kad Terapung
+            </label>
+            <label id="lblFlux" class="flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer">
+              <input type="checkbox" id="toggleFlux" checked class="rounded text-blue-600" />
+              Fluks
+            </label>
+            <label class="flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer">
+              <input type="checkbox" id="toggleProbe" checked class="rounded text-blue-600" />
+              Prob Maya
+            </label>
+          </div>
+          <span id="fFactorLabel" class="text-[11px] font-mono text-slate-700 font-semibold">F = 1.00</span>
+        </div>
+
         <!-- Paparan 1: Kanvas Aliran 2D -->
-        <div id="centerSimWrapper" class="relative w-full flex-1 min-h-[420px] lg:min-h-[540px] border border-slate-200 rounded-lg overflow-hidden cursor-crosshair">
+        <div id="centerSimWrapper" class="relative w-full flex-1 min-h-[380px] lg:min-h-[460px] border border-slate-200 rounded-lg overflow-hidden cursor-crosshair">
           <canvas id="simCanvas" class="w-full h-full block"></canvas>
         </div>
 
         <!-- Paparan 2: Fokus Graf Besar (Profil Suhu + Fluks / ε-NTU) -->
-        <div id="centerChartsWrapper" class="hidden flex-1 flex flex-col gap-3 min-h-[420px] lg:min-h-[540px]">
+        <div id="centerChartsWrapper" class="hidden flex-1 flex flex-col gap-3 min-h-[380px] lg:min-h-[460px]">
           <div class="flex-1 bg-slate-50/70 border border-slate-200 rounded-lg p-3 flex flex-col">
             <div class="flex justify-between items-center mb-1">
               <h3 class="text-xs font-bold text-slate-800">Profil Suhu Analitikal T<sub>h</sub>(x) &amp; T<sub>c</sub>(x)</h3>
@@ -346,9 +365,8 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 mt-2 px-1">
+        <div class="text-[11px] text-slate-500 mt-1.5 px-1">
           <span id="centerTipText">Tip: Gerakkan kursor sepanjang tiub untuk <strong>Prob Suhu T<sub>h</sub>(x), T<sub>c</sub>(x) &amp; Fluks q"(x)</strong></span>
-          <span id="fFactorLabel" class="font-mono text-slate-700 font-semibold">F = 1.00</span>
         </div>
       </section>
 
@@ -377,7 +395,7 @@
         </div>
 
         <!-- Kad Metrik Kejuruteraan Gelap -->
-        <div class="bg-slate-900 text-slate-100 rounded-xl p-3.5 shadow-sm flex-1 flex flex-col justify-between">
+        <div class="bg-slate-900 text-slate-100 rounded-xl p-3.5 shadow-sm flex flex-col">
           <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-2">
             <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Output Reka Bentuk &amp; Kos</span>
             <span id="metricModeTag" class="text-[11px] font-mono bg-slate-800 px-2 py-0.5 rounded text-slate-300">LMTD</span>
