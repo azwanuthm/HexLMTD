@@ -24,6 +24,9 @@ const els = {
   sliderCc: document.getElementById('sliderCc'),
   tubeOD: document.getElementById('tubeOD'),
   tubeCount: document.getElementById('tubeCount'),
+  tubeCountLocked: document.getElementById('tubeCountLocked'),
+  badgeAutoTh: document.getElementById('badgeAutoTh'),
+  badgeAutoTc: document.getElementById('badgeAutoTc'),
   valThIn: document.getElementById('valThIn'),
   valThOut: document.getElementById('valThOut'),
   valTcIn: document.getElementById('valTcIn'),
@@ -97,6 +100,8 @@ function syncModeButtons() {
   els.sliderTcOut.disabled = appMode === 'rating';
   els.sliderThOut.classList.toggle('opacity-40', appMode === 'rating');
   els.sliderTcOut.classList.toggle('opacity-40', appMode === 'rating');
+  els.badgeAutoTh.classList.toggle('hidden', appMode !== 'rating');
+  els.badgeAutoTc.classList.toggle('hidden', appMode !== 'rating');
   els.mAreaLbl.textContent = appMode === 'design' ? 'Luas Diperlukan (A)' : 'Luas Sedia Ada (A)';
   els.metricModeTag.textContent = appMode === 'design' ? 'Mod LMTD' : 'Mod ε-NTU';
 }
@@ -235,9 +240,9 @@ function renderCalculationTab(params, res) {
 }
 
 function renderCompareTab(params, activeRes) {
-  const cf = calculateHeatExchanger({ ...params, mode: 'design', config: 'double_counter', Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
-  const pf = calculateHeatExchanger({ ...params, mode: 'design', config: 'double_parallel', Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
-  const sh = calculateHeatExchanger({ ...params, mode: 'design', config: 'shell_1_2', Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
+  const cf = calculateHeatExchanger({ ...params, mode: 'design', config: 'double_counter', tubeCount: 1, Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
+  const pf = calculateHeatExchanger({ ...params, mode: 'design', config: 'double_parallel', tubeCount: 1, Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
+  const sh = calculateHeatExchanger({ ...params, mode: 'design', config: 'shell_1_2', tubeCount: Number(els.tubeCount.value), Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
 
   // Anggaran tersilap guna AMTD pada aliran berlawanan
   const areaAMTD = (!cf.isInvalid && cf.amtd > 0) ? (activeRes.effQ * 1000) / (params.U * cf.amtd) : 0;
@@ -347,7 +352,7 @@ function update() {
     Ch: Number(els.sliderCh.value),
     Cc: Number(els.sliderCc.value),
     tubeOD: Number(els.tubeOD.value),
-    tubeCount: Number(els.tubeCount.value)
+    tubeCount: els.configSelect.value === 'shell_1_2' ? Number(els.tubeCount.value) : 1
   };
 
   const res = calculateHeatExchanger(params);
@@ -398,6 +403,9 @@ function update() {
 
   syncPresetButtons();
   syncModeButtons();
+  const isShellCfg = els.configSelect.value === 'shell_1_2';
+  els.tubeCount.classList.toggle('hidden', !isShellCfg);
+  els.tubeCountLocked.classList.toggle('hidden', isShellCfg);
   syncQuizUI();
 
   if (activeTab === 'sim') {

@@ -131,7 +131,7 @@
             </div>
             <div>
               <div class="flex justify-between text-[11px] mb-0.5">
-                <span class="font-medium text-rose-700">T<sub>h,out</sub></span>
+                <span class="font-medium text-rose-700">T<sub>h,out</sub> <span id="badgeAutoTh" class="hidden text-[9px] bg-emerald-100 text-emerald-700 px-1 rounded">Auto</span></span>
                 <span id="valThOut" class="font-bold font-mono text-rose-600">90°C</span>
               </div>
               <input type="range" id="sliderThOut" min="35" max="220" value="90" step="1" class="w-full hot-range" />
@@ -148,7 +148,7 @@
             </div>
             <div>
               <div class="flex justify-between text-[11px] mb-0.5">
-                <span class="font-medium text-sky-700">T<sub>c,out</sub></span>
+                <span class="font-medium text-sky-700">T<sub>c,out</sub> <span id="badgeAutoTc" class="hidden text-[9px] bg-emerald-100 text-emerald-700 px-1 rounded">Auto</span></span>
                 <span id="valTcOut" class="font-bold font-mono text-sky-600">70°C</span>
               </div>
               <input type="range" id="sliderTcOut" min="15" max="180" value="70" step="1" class="w-full cold-range" />
@@ -217,6 +217,9 @@
                 <option value="64">64 Tiub</option>
                 <option value="128">128 Tiub</option>
               </select>
+              <div id="tubeCountLocked" class="hidden text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded-md px-2 py-1">
+                1 Tiub (Paip Berganda)
+              </div>
             </div>
           </div>
         </div>

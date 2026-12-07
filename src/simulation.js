@@ -1,14 +1,13 @@
 import { evalProfileAt } from './physics.js';
 
-// Peta warna terma berterusan (5°C biru -> 60°C neutral/kuning -> 150°C jingga -> 250°C merah pekat)
 export function tempToRGB(tempC) {
   const t = Math.max(5, Math.min(250, tempC));
   const stops = [
-    { temp: 5,   r: 2,   g: 132, b: 199 }, // Biru sejuk
-    { temp: 45,  r: 14,  g: 165, b: 233 }, // Biru langit
-    { temp: 90,  r: 234, g: 179, b: 8   }, // Kuning hangat
-    { temp: 150, r: 249, g: 115, b: 22  }, // Jingga panas
-    { temp: 250, r: 220, g: 38,  b: 38  }  // Merah pekat
+    { temp: 5,   r: 2,   g: 132, b: 199 },
+    { temp: 45,  r: 14,  g: 165, b: 233 },
+    { temp: 90,  r: 234, g: 179, b: 8   },
+    { temp: 150, r: 249, g: 115, b: 22  },
+    { temp: 250, r: 220, g: 38,  b: 38  }
   ];
   for (let i = 0; i < stops.length - 1; i++) {
     const a = stops[i], b = stops[i + 1];
@@ -65,9 +64,10 @@ export class HexLMTDSim {
       lane: 0.14 + Math.random() * 0.72,
       speed: 0.0032 + Math.random() * 0.0018
     }));
-    this.coldParticles = Array.from({ length: 85 }, () => ({
+    this.coldParticles = Array.from({ length: 90 }, (_, idx) => ({
       xi: Math.random(),
-      lane: 0.14 + Math.random() * 0.72,
+      lane: 0.16 + Math.random() * 0.68,
+      half: idx % 2 === 0 ? 'top' : 'bottom', // Untuk anulus atas & bawah / pass 1 & pass 2
       speed: 0.0032 + Math.random() * 0.0018
     }));
   }
@@ -78,16 +78,12 @@ export class HexLMTDSim {
     this.options = options;
   }
 
-  getPipeGeometry(W, H) {
-    const x1 = W * 0.10;
-    const x2 = W * 0.84;
+  getBounds(W, H) {
+    const x1 = W * 0.11;
+    const x2 = W * 0.83;
     const pipeW = x2 - x1;
     const midY = H * 0.50;
-    const wallH = 16;
-    const chanH = Math.min(82, H * 0.17);
-    const hotTop = midY - wallH / 2 - chanH;
-    const coldTop = midY + wallH / 2;
-    return { x1, x2, pipeW, midY, wallH, chanH, hotTop, coldTop };
+    return { x1, x2, pipeW, midY };
   }
 
   draw() {
@@ -96,9 +92,7 @@ export class HexLMTDSim {
     if (!options.isPaused) this.time += 0.035;
 
     const W = canvas.width, H = canvas.height;
-    const g = this.getPipeGeometry(W, H);
-    const isParallel = results.meta.isParallel;
-    const isShell = results.meta.isShell;
+    const b = this.getBounds(W, H);
 
     // 1. Latar Studio Cerah + Grid Halus
     ctx.fillStyle = '#f8fafc';
@@ -111,73 +105,84 @@ export class HexLMTDSim {
     for (let gy = 0; gy < H; gy += step) { ctx.moveTo(0, gy); ctx.lineTo(W, gy); }
     ctx.stroke();
 
-    // 2. Lukis Latar Gradien Suhu Saluran Panas & Sejuk
-    const hotGrad = ctx.createLinearGradient(g.x1, 0, g.x2, 0);
-    const cHin = tempToRGB(params.Th_in);
-    const cHout = tempToRGB(results.Th_out);
-    hotGrad.addColorStop(0, `rgba(${cHin.r},${cHin.g},${cHin.b},0.28)`);
-    hotGrad.addColorStop(1, `rgba(${cHout.r},${cHout.g},${cHout.b},0.22)`);
-
-    ctx.fillStyle = hotGrad;
-    ctx.fillRect(g.x1, g.hotTop, g.pipeW, g.chanH);
-
-    const coldGrad = ctx.createLinearGradient(g.x1, 0, g.x2, 0);
-    const cCLeft = tempToRGB(isParallel ? params.Tc_in : results.Tc_out);
-    const cCRight = tempToRGB(isParallel ? results.Tc_out : params.Tc_in);
-    coldGrad.addColorStop(0, `rgba(${cCLeft.r},${cCLeft.g},${cCLeft.b},0.25)`);
-    coldGrad.addColorStop(1, `rgba(${cCRight.r},${cCRight.g},${cCRight.b},0.25)`);
-
-    ctx.fillStyle = coldGrad;
-    ctx.fillRect(g.x1, g.coldTop, g.pipeW, g.chanH);
-
-    // Dinding Pengalir Haba (Tengah) & Dinding Luar
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(g.x1, g.midY - g.wallH / 2, g.pipeW, g.wallH);
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(g.x1, g.hotTop, g.pipeW, g.chanH);
-    ctx.strokeRect(g.x1, g.coldTop, g.pipeW, g.chanH);
-
-    // Jika 1-Shell 2-Tube Pass, lukis penunjuk sesekat (baffles) & pusingan-U
-    if (isShell) {
-      ctx.save();
-      ctx.strokeStyle = '#6366f1';
-      ctx.lineWidth = 2.5;
-      // Sesekat (Baffles) dalam shell
-      for (let i = 1; i <= 4; i++) {
-        const bx = g.x1 + (i / 5) * g.pipeW;
-        const fromTop = i % 2 === 1;
-        ctx.beginPath();
-        ctx.moveTo(bx, fromTop ? g.hotTop : g.hotTop + g.chanH);
-        ctx.lineTo(bx, fromTop ? g.hotTop + g.chanH * 0.65 : g.hotTop + g.chanH * 0.35);
-        ctx.stroke();
-      }
-      // Pusingan U tiub di hujung kanan
-      ctx.beginPath();
-      ctx.arc(g.x2, g.coldTop + g.chanH / 2, g.chanH * 0.36, -Math.PI / 2, Math.PI / 2);
-      ctx.stroke();
-      ctx.fillStyle = '#4f46e5';
-      ctx.font = 'bold 9.5px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('2-Pass U-Turn', g.x2 + 12, g.coldTop + g.chanH + 14);
-      ctx.restore();
+    // 2. Lukis Geometri Khusus Mengikut Konfigurasi
+    if (results.meta.isShell) {
+      this.drawShellAndTube(W, H, b, params, results, options);
+    } else {
+      this.drawDoublePipe(W, H, b, params, results, options);
     }
 
-    // 3. Animasi Zarah Bendalir Panas (Kiri -> Kanan) & Sejuk (Ikut Arah Aliran)
+    // 3. Bar Skala Suhu, Kad Terapung & Prob Maya
+    this.drawColorBar(W, H, params);
+    if (options.showCallouts) {
+      this.drawFloatingCards(W, H, b, results, options.quizMode);
+    }
+    if (this.pointer.active) {
+      this.drawProbe(this.pointer.x, this.pointer.y, W, H, b);
+    }
+  }
+
+  // =========================================================================
+  // VISUALISASI 1: TIUB BERGANDA KONSENTRIK (Paip Panas di Tengah, Anulus Sejuk di Luar)
+  // =========================================================================
+  drawDoublePipe(W, H, b, params, results, options) {
+    const { ctx } = this;
+    const isParallel = results.meta.isParallel;
+    const innerH = Math.min(54, H * 0.12);
+    const annH = Math.min(46, H * 0.10);
+    const wallT = 6;
+    const outerTop = b.midY - innerH / 2 - wallT - annH;
+    const outerH = innerH + 2 * (wallT + annH);
+
+    // Gradien Anulus Sejuk (Luar)
+    const coldGrad = ctx.createLinearGradient(b.x1, 0, b.x2, 0);
+    const cCLeft = tempToRGB(isParallel ? params.Tc_in : results.Tc_out);
+    const cCRight = tempToRGB(isParallel ? results.Tc_out : params.Tc_in);
+    coldGrad.addColorStop(0, `rgba(${cCLeft.r},${cCLeft.g},${cCLeft.b},0.26)`);
+    coldGrad.addColorStop(1, `rgba(${cCRight.r},${cCRight.g},${cCRight.b},0.26)`);
+    ctx.fillStyle = coldGrad;
+    ctx.fillRect(b.x1, outerTop, b.pipeW, outerH);
+
+    // Nozel Masuk & Keluar Jaket Luar (Anulus Sejuk)
+    const nozW = 18, nozH = 22;
+    ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 1.6;
+    // Nozel Kiri (Bawah) & Nozel Kanan (Bawah)
+    ctx.fillRect(b.x1 + 14, outerTop + outerH, nozW, nozH);
+    ctx.strokeRect(b.x1 + 14, outerTop + outerH, nozW, nozH);
+    ctx.fillRect(b.x2 - 14 - nozW, outerTop + outerH, nozW, nozH);
+    ctx.strokeRect(b.x2 - 14 - nozW, outerTop + outerH, nozW, nozH);
+
+    // Dinding Tiub Dalaman (2 jalur kelabu)
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(b.x1 - 14, b.midY - innerH / 2 - wallT, b.pipeW + 28, wallT);
+    ctx.fillRect(b.x1 - 14, b.midY + innerH / 2, b.pipeW + 28, wallT);
+
+    // Gradien Paip Panas Dalaman (Tengah)
+    const hotGrad = ctx.createLinearGradient(b.x1, 0, b.x2, 0);
+    const cHin = tempToRGB(params.Th_in);
+    const cHout = tempToRGB(results.Th_out);
+    hotGrad.addColorStop(0, `rgba(${cHin.r},${cHin.g},${cHin.b},0.34)`);
+    hotGrad.addColorStop(1, `rgba(${cHout.r},${cHout.g},${cHout.b},0.26)`);
+    ctx.fillStyle = hotGrad;
+    ctx.fillRect(b.x1 - 14, b.midY - innerH / 2, b.pipeW + 28, innerH);
+
+    // Sempadan luar jaket anulus
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 2;
+    ctx.strokeRect(b.x1, outerTop, b.pipeW, outerH);
+
+    // Zarah Panas (Tengah: Kiri -> Kanan)
     for (const p of this.hotParticles) {
-      if (!options.isPaused) {
-        p.xi += p.speed;
-        if (p.xi > 1) p.xi -= 1;
-      }
+      if (!options.isPaused) { p.xi += p.speed; if (p.xi > 1) p.xi -= 1; }
       const prof = evalProfileAt(p.xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, isParallel, results.dT1, results.dT2);
       const rgb = tempToRGB(prof.Th);
-      const px = g.x1 + p.xi * g.pipeW;
-      const py = g.hotTop + p.lane * g.chanH;
-      ctx.strokeStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},0.88)`;
+      const px = b.x1 + p.xi * b.pipeW;
+      const py = (b.midY - innerH / 2) + p.lane * innerH;
+      ctx.strokeStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},0.92)`;
       ctx.lineWidth = 2.4; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(px - 11, py); ctx.lineTo(px, py); ctx.stroke();
     }
 
+    // Zarah Sejuk (Anulus Atas & Bawah: Ikut Arah Selari / Berlawanan)
     const coldDir = isParallel ? 1 : -1;
     for (const p of this.coldParticles) {
       if (!options.isPaused) {
@@ -187,96 +192,219 @@ export class HexLMTDSim {
       }
       const prof = evalProfileAt(p.xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, isParallel, results.dT1, results.dT2);
       const rgb = tempToRGB(prof.Tc);
-      const px = g.x1 + p.xi * g.pipeW;
-      const py = g.coldTop + p.lane * g.chanH;
+      const px = b.x1 + p.xi * b.pipeW;
+      const baseTop = p.half === 'top' ? outerTop : (b.midY + innerH / 2 + wallT);
+      const py = baseTop + p.lane * annH;
       ctx.strokeStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},0.88)`;
-      ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(px - coldDir * 11, py); ctx.lineTo(px, py); ctx.stroke();
+      ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(px - coldDir * 10, py); ctx.lineTo(px, py); ctx.stroke();
     }
 
-    // 4. Anak Panah Fluks Haba Tempatan q"(x) Merentasi Dinding Tiub
+    // Anak Panah Fluks Haba Memancar ke Atas & Bawah dari Tiub Panas ke Anulus Sejuk
     if (options.showFlux && !results.isInvalid) {
       const maxDT = Math.max(10, results.dT1, results.dT2);
-      const nArrows = 9;
-      for (let i = 0; i < nArrows; i++) {
-        const xi = (i + 0.5) / nArrows;
+      for (let i = 0; i < 8; i++) {
+        const xi = (i + 0.5) / 8;
         const prof = evalProfileAt(xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, isParallel, results.dT1, results.dT2);
-        const rel = Math.max(0.12, Math.min(1, prof.dT / maxDT));
-        const ax = g.x1 + xi * g.pipeW;
-        const halfLen = 10 + rel * 18;
-        const pulse = Math.sin(this.time * 2 - i * 0.5) * 1.5;
-
-        this.drawFluxArrow(ax, g.midY - halfLen + pulse, ax, g.midY + halfLen + pulse, 1.5 + rel * 2.2, `rgba(217, 119, 6, ${0.40 + rel * 0.60})`);
+        const rel = Math.max(0.15, Math.min(1, prof.dT / maxDT));
+        const ax = b.x1 + xi * b.pipeW;
+        const len = 10 + rel * 16;
+        const col = `rgba(217, 119, 6, ${0.42 + rel * 0.58})`;
+        // Panah ke atas
+        this.drawArrow(ax, b.midY - innerH / 2 + 2, ax, b.midY - innerH / 2 - wallT - len, 1.4 + rel * 1.6, col);
+        // Panah ke bawah
+        this.drawArrow(ax, b.midY + innerH / 2 - 2, ax, b.midY + innerH / 2 + wallT + len, 1.4 + rel * 1.6, col);
       }
     }
 
-    // 5. Label Suhu Masuk & Keluar pada Hujung Paip
+    // Penunjuk Arah Besar di Luar Paip (Visual Cue Jelas: Selari vs Berlawanan)
     ctx.save();
-    ctx.font = 'bold 10.5px ui-monospace, monospace';
+    ctx.font = 'bold 10px ui-monospace, monospace';
+    // Label Paip Panas (Kiri & Kanan)
+    this.drawPill(b.x1 - 4, b.midY - innerH / 2 - wallT - annH - 18, `PAIP DALAM (PANAS): ${params.Th_in}°C → ${results.Th_out.toFixed(1)}°C`, '#dc2626', '#fef2f2');
+    // Label Anulus Sejuk (Bawah Kiri & Kanan)
+    const cLeftTxt = isParallel ? `Masuk Sejuk: ${params.Tc_in}°C` : `Keluar Sejuk: ${results.Tc_out.toFixed(1)}°C`;
+    const cRightTxt = isParallel ? `Keluar Sejuk: ${results.Tc_out.toFixed(1)}°C` : `Masuk Sejuk: ${params.Tc_in}°C`;
+    this.drawPill(b.x1 + 24, outerTop + outerH + nozH + 14, cLeftTxt, '#0284c7', '#f0f9ff');
+    this.drawPill(b.x2 - 24, outerTop + outerH + nozH + 14, cRightTxt, '#0284c7', '#f0f9ff');
+
+    // Anak panah penunjuk arah anulus
+    ctx.fillStyle = isParallel ? '#0284c7' : '#059669';
+    ctx.font = 'bold 10px Inter, sans-serif';
     ctx.textAlign = 'center';
-    // Panas Kiri (In) & Kanan (Out)
-    this.drawPill(g.x1, g.hotTop - 16, `Th,in = ${params.Th_in}°C`, '#dc2626', '#fef2f2');
-    this.drawPill(g.x2, g.hotTop - 16, `Th,out = ${results.Th_out.toFixed(1)}°C`, '#dc2626', '#fef2f2');
-
-    // Sejuk Kiri & Kanan
-    const leftColdTxt = isParallel ? `Tc,in = ${params.Tc_in}°C` : `Tc,out = ${results.Tc_out.toFixed(1)}°C`;
-    const rightColdTxt = isParallel ? `Tc,out = ${results.Tc_out.toFixed(1)}°C` : `Tc,in = ${params.Tc_in}°C`;
-    this.drawPill(g.x1, g.coldTop + g.chanH + 18, leftColdTxt, '#0284c7', '#f0f9ff');
-    this.drawPill(g.x2, g.coldTop + g.chanH + 18, rightColdTxt, '#0284c7', '#f0f9ff');
-
-    // Label Paksi x/L
-    ctx.fillStyle = '#475569'; ctx.font = 'bold 9.5px Inter, sans-serif';
-    ctx.fillText('x / L = 0 (Hujung 1)', g.x1 + 36, g.midY + 3);
-    ctx.fillText('x / L = 1 (Hujung 2)', g.x2 - 36, g.midY + 3);
+    ctx.fillText(isParallel ? 'ANULUS SEJUK: → → ALIRAN SELARI → →' : 'ANULUS SEJUK: ← ← ALIRAN BERLAWANAN ← ←', (b.x1 + b.x2) / 2, outerTop + outerH + 15);
     ctx.restore();
-
-    // 6. Bar Skala Suhu & Kad Terapung
-    this.drawColorBar(W, H, params, results);
-    if (options.showCallouts) {
-      this.drawFloatingCards(W, H, g, results, options.quizMode);
-    }
-
-    // 7. Prob Pengukur Maya sepanjang tiub
-    if (this.pointer.active) {
-      this.drawProbe(this.pointer.x, this.pointer.y, W, H, g);
-    }
   }
 
-  drawFluxArrow(x1, y1, x2, y2, width, color) {
+  // =========================================================================
+  // VISUALISASI 2: 1-SHELL, 2n-TUBE PASS (Kerang, Sesekat Zig-Zag & Berkas Tiub-U)
+  // =========================================================================
+  drawShellAndTube(W, H, b, params, results, options) {
     const { ctx } = this;
-    const head = 5 + width;
+    const shellH = Math.min(185, H * 0.42);
+    const shellTop = b.midY - shellH / 2;
+    const shellBot = b.midY + shellH / 2;
+    const headW = 28;
+
+    // 1. Lukis Kerang Silinder (Shell) dengan Bonet Kiri & Kanan
+    const shellGrad = ctx.createLinearGradient(b.x1, 0, b.x2, 0);
+    const cHin = tempToRGB(params.Th_in);
+    const cHout = tempToRGB(results.Th_out);
+    shellGrad.addColorStop(0, `rgba(${cHin.r},${cHin.g},${cHin.b},0.26)`);
+    shellGrad.addColorStop(1, `rgba(${cHout.r},${cHout.g},${cHout.b},0.20)`);
+
+    ctx.save();
+    ctx.fillStyle = shellGrad;
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(b.x1, shellTop, b.pipeW, shellH, [6, 42, 42, 6]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Kepala Bonet Kiri (Ruang Masuk/Keluar Tiub 2-Pass dengan Sekatan Tengah)
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.roundRect(b.x1 - headW, shellTop + 8, headW, shellH - 16, [24, 0, 0, 24]);
+    ctx.fill();
+    ctx.stroke();
+    // Sekatan tengah bonet (memisahkan Pass 1 & Pass 2)
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(b.x1 - headW, b.midY); ctx.lineTo(b.x1, b.midY); ctx.stroke();
+
+    // Tube Sheet (Plat Pemegang Tiub di Kiri)
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(b.x1 - 4, shellTop, 8, shellH);
+
+    // Nozel Shell Panas (Masuk Atas Kiri, Keluar Bawah Kanan)
+    ctx.fillStyle = '#fee2e2'; ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.6;
+    ctx.fillRect(b.x1 + 18, shellTop - 20, 18, 20);
+    ctx.strokeRect(b.x1 + 18, shellTop - 20, 18, 20);
+    ctx.fillRect(b.x2 - 46, shellBot, 18, 20);
+    ctx.strokeRect(b.x2 - 46, shellBot, 18, 20);
+
+    // 2. Sesekat (Baffles) dalam Shell yang memaksa aliran zig-zag
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 3.2;
+    const nBaffles = 4;
+    for (let i = 1; i <= nBaffles; i++) {
+      const bx = b.x1 + (i / (nBaffles + 1)) * (b.pipeW - 32);
+      const fromTop = i % 2 === 1;
+      ctx.beginPath();
+      ctx.moveTo(bx, fromTop ? shellTop : shellBot);
+      ctx.lineTo(bx, fromTop ? shellTop + shellH * 0.72 : shellBot - shellH * 0.72);
+      ctx.stroke();
+    }
+
+    // 3. Berkas Tiub-U (2-Pass): Pass 1 (Bawah: Kiri -> Kanan), Pusingan-U di Kanan, Pass 2 (Atas: Kanan -> Kiri)
+    const uEndX = b.x2 - 34;
+    const passOffsets = [0.18, 0.34]; // 2 pasangan tiub-U
+    passOffsets.forEach((off) => {
+      const yBot = b.midY + shellH * off;
+      const yTop = b.midY - shellH * off;
+      const rad = (yBot - yTop) / 2;
+
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, yBot);
+      ctx.lineTo(uEndX, yBot);
+      ctx.arc(uEndX, b.midY, rad, Math.PI / 2, -Math.PI / 2, true);
+      ctx.lineTo(b.x1, yTop);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    });
+
+    // 4. Zarah Panas dalam Shell (Bergerak Zig-Zag Merentasi Sesekat!)
+    for (const p of this.hotParticles) {
+      if (!options.isPaused) { p.xi += p.speed * 0.85; if (p.xi > 1) p.xi -= 1; }
+      const prof = evalProfileAt(p.xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, false, results.dT1, results.dT2);
+      const rgb = tempToRGB(prof.Th);
+      const px = b.x1 + 8 + p.xi * (b.pipeW - 42);
+      // Gelombang sinus zig-zag mengikut kedudukan 4 sesekat
+      const wave = Math.sin(p.xi * Math.PI * (nBaffles + 1));
+      const py = b.midY + wave * (shellH * 0.34) + (p.lane - 0.5) * 26;
+      ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},0.88)`;
+      ctx.beginPath(); ctx.arc(px, Math.max(shellTop + 6, Math.min(shellBot - 6, py)), 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 5. Zarah Sejuk dalam Tiub-U (Pass 1 Kiri->Kanan, Pass 2 Kanan->Kiri)
+    for (const p of this.coldParticles) {
+      if (!options.isPaused) { p.xi += p.speed * 1.1; if (p.xi > 1) p.xi -= 1; }
+      const isPass1 = p.half === 'bottom';
+      const xFrac = isPass1 ? p.xi : (1 - p.xi);
+      // Suhu sejuk naik dari Tc_in (Pass 1 mula) -> pertengahan (pusingan-U) -> Tc_out (Pass 2 tamat)
+      const tempProg = isPass1 ? p.xi * 0.5 : (0.5 + p.xi * 0.5);
+      const localTc = params.Tc_in + tempProg * (results.Tc_out - params.Tc_in);
+      const rgb = tempToRGB(localTc);
+      const px = b.x1 + xFrac * (uEndX - b.x1);
+      const off = (p.lane > 0.5) ? 0.34 : 0.18;
+      const py = isPass1 ? (b.midY + shellH * off) : (b.midY - shellH * off);
+      ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},0.95)`;
+      ctx.beginPath(); ctx.arc(px, py, 2.3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 6. Anak Panah Fluks Haba Merentasi Berkas Tiub
+    if (options.showFlux && !results.isInvalid) {
+      const maxDT = Math.max(10, results.dT1, results.dT2);
+      for (let i = 0; i < 5; i++) {
+        const xi = (i + 0.5) / 5;
+        const prof = evalProfileAt(xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, false, results.dT1, results.dT2);
+        const rel = Math.max(0.2, Math.min(1, prof.dT / maxDT));
+        const ax = b.x1 + 14 + xi * (uEndX - b.x1 - 20);
+        this.drawArrow(ax, shellTop + 14, ax, b.midY - shellH * 0.34 - 5, 1.4 + rel * 1.4, `rgba(217,119,6,${0.45 + rel * 0.55})`);
+      }
+    }
+
+    // 7. Label Nozel & Penunjuk Pass
+    ctx.font = 'bold 9.5px ui-monospace, monospace';
+    this.drawPill(b.x1 + 36, shellTop - 30, `Shell Masuk: ${params.Th_in}°C`, '#dc2626', '#fef2f2');
+    this.drawPill(b.x2 - 36, shellBot + 32, `Shell Keluar: ${results.Th_out.toFixed(1)}°C`, '#dc2626', '#fef2f2');
+    this.drawPill(b.x1 - 4, shellBot + 32, `Tiub Masuk (Pass 1): ${params.Tc_in}°C →`, '#0284c7', '#f0f9ff');
+    this.drawPill(b.x1 - 4, shellTop - 30, `← Tiub Keluar (Pass 2): ${results.Tc_out.toFixed(1)}°C`, '#0284c7', '#f0f9ff');
+
+    ctx.fillStyle = '#4f46e5'; ctx.font = 'bold 9.5px Inter, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`1-SHELL (${params.tubeCount} TIUB-U • 2 PASS)`, (b.x1 + b.x2) / 2, shellBot + 14);
+    ctx.restore();
+  }
+
+  drawArrow(x1, y1, x2, y2, width, color) {
+    const { ctx } = this;
+    const head = 4.5 + width;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
     ctx.save();
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2 - 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - head * 0.55, y2 - head * 0.85);
-    ctx.lineTo(x2 + head * 0.55, y2 - head * 0.85);
+    ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
     ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
   drawPill(cx, cy, text, fg, bg) {
-    const { ctx } = this;
-    const w = ctx.measureText(text).width + 14;
+    const { ctx, canvas } = this;
+    const w = ctx.measureText(text).width + 12;
+    const x = Math.max(8, Math.min(canvas.width - w - 44, cx - w / 2));
     ctx.fillStyle = bg; ctx.strokeStyle = fg; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - 10, w, 20, 6); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(x, cy - 9, w, 18, 5); ctx.fill(); ctx.stroke();
     ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, cx, cy);
+    ctx.fillText(text, x + w / 2, cy);
   }
 
-  drawProbe(mx, my, W, H, g) {
+  drawProbe(mx, my, W, H, b) {
     const { ctx, params, results } = this;
-    if (mx < g.x1 || mx > g.x2 || my < g.hotTop - 10 || my > g.coldTop + g.chanH + 10) return;
+    if (mx < b.x1 || mx > b.x2 || my < H * 0.20 || my > H * 0.80) return;
 
-    const xi = Math.max(0, Math.min(1, (mx - g.x1) / g.pipeW));
+    const xi = Math.max(0, Math.min(1, (mx - b.x1) / b.pipeW));
     const prof = evalProfileAt(xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, results.meta.isParallel, results.dT1, results.dT2);
     const localFluxKW = results.isInvalid ? 0 : (params.U * results.F * Math.max(0, prof.dT)) / 1000;
 
     ctx.save();
-    // Garis keratan menegak pada kedudukan kursor
     ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
-    ctx.beginPath(); ctx.moveTo(mx, g.hotTop); ctx.lineTo(mx, g.coldTop + g.chanH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mx, H * 0.24); ctx.lineTo(mx, H * 0.76); ctx.stroke();
     ctx.setLineDash([]);
 
     const boxW = 196, boxH = 64;
@@ -297,7 +425,7 @@ export class HexLMTDSim {
     ctx.restore();
   }
 
-  drawColorBar(W, H, params, res) {
+  drawColorBar(W, H, params) {
     const { ctx } = this;
     const barW = 10, barH = 140;
     const x = W - 26, y = H / 2 - barH / 2;
@@ -325,7 +453,7 @@ export class HexLMTDSim {
     ctx.restore();
   }
 
-  drawFloatingCards(W, H, g, res, quizMode) {
+  drawFloatingCards(W, H, b, res, quizMode) {
     const accent1 = res.isInvalid ? '#e11d48' : (res.isUnstableF ? '#d97706' : '#0284c7');
     const accent2 = res.isInvalid ? '#e11d48' : '#d97706';
 
@@ -333,27 +461,27 @@ export class HexLMTDSim {
     const m2 = quizMode ? 'ΔT₂ = ??? | F = ???' : `ΔT₂ = ${res.dT2.toFixed(1)}°C | F = ${res.F.toFixed(2)}`;
 
     this.drawCard(
-      W * 0.28, H * 0.14, g.x1 + 10, g.midY,
-      'DAYA PEMANDU HUJUNG 1 (x = 0)',
+      W * 0.62, H * 0.12, b.x1 + 14, b.midY,
+      res.meta.isShell ? '1-SHELL, 2-TUBE PASS (FAKTOR F)' : (res.meta.isParallel ? 'TIUB BERGANDA SELARI' : 'TIUB BERGANDA BERLAWANAN'),
       m1,
       res.isInvalid ? 'Semak pelanggaran suhu / asimptot' : `LMTD Berkesan = ${quizMode ? '???' : res.lmtdEff.toFixed(1) + '°C'}`,
       accent1
     );
 
     this.drawCard(
-      W * 0.65, H * 0.87, g.x2 - 10, g.midY,
-      'DAYA PEMANDU HUJUNG 2 (x = L)',
+      W * 0.62, H * 0.90, b.x2 - 14, b.midY,
+      'SAIZ FIZIKAL & HUJUNG 2',
       m2,
-      res.isInvalid ? 'Tiada penyelesaian fizikal sah' : `Luas A = ${quizMode ? '???' : res.area.toFixed(2) + ' m²'} | L = ${quizMode ? '???' : res.tubeLength.toFixed(2) + ' m'}`,
+      res.isInvalid ? 'Tiada penyelesaian fizikal sah' : `A = ${quizMode ? '???' : res.area.toFixed(2) + ' m²'} | L = ${quizMode ? '???' : res.tubeLength.toFixed(2) + ' m'}`,
       accent2
     );
   }
 
   drawCard(cx, cy, tx, ty, title, metric, subtitle, accentColor) {
     const { ctx, canvas } = this;
-    const cardW = 228, cardH = 56;
+    const cardW = 228, cardH = 54;
     const x = Math.max(12, Math.min(canvas.width - cardW - 46, cx - cardW / 2));
-    const y = Math.max(10, Math.min(canvas.height - cardH - 10, cy - cardH / 2));
+    const y = Math.max(8, Math.min(canvas.height - cardH - 8, cy - cardH / 2));
 
     ctx.save();
     ctx.strokeStyle = accentColor; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
@@ -362,7 +490,7 @@ export class HexLMTDSim {
     ctx.fillStyle = accentColor; ctx.beginPath(); ctx.arc(tx, ty, 3.8, 0, Math.PI * 2); ctx.fill();
 
     ctx.shadowColor = 'rgba(15, 23, 42, 0.12)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, 8); ctx.fill();
     ctx.shadowColor = 'transparent'; ctx.stroke();
@@ -372,11 +500,11 @@ export class HexLMTDSim {
 
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillStyle = accentColor; ctx.font = 'bold 9.5px Inter, sans-serif';
-    ctx.fillText(title, x + 12, y + 7);
+    ctx.fillText(title, x + 12, y + 6);
     ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(metric, x + 12, y + 21);
+    ctx.fillText(metric, x + 12, y + 20);
     ctx.fillStyle = '#475569'; ctx.font = '10px Inter, sans-serif';
-    ctx.fillText(subtitle, x + 12, y + 38);
+    ctx.fillText(subtitle, x + 12, y + 36);
     ctx.restore();
   }
 }
