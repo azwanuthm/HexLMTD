@@ -1,19 +1,26 @@
-// Enjin Fizik Penukar Haba (v5): LMTD, Faktor F Automatik, Aliran Silang, Perubahan Fasa (Cr=0) & ε-NTU
+// Enjin Fizik Penukar Haba (v8): LMTD, Faktor F Automatik, Aliran Silang, Perubahan Fasa (Cr=0), Aliran Jisim (ṁ, c_p) & ε-NTU
 
-export const CONFIG_META = {
-  double_counter:    { name: 'Tiub Berganda (Berlawanan)',      short: 'Berlawanan',  isParallel: false, isShell: false, isCross: false, phase: null },
-  double_parallel:   { name: 'Tiub Berganda (Selari)',          short: 'Selari',      isParallel: true,  isShell: false, isCross: false, phase: null },
-  shell_1_2:         { name: '1-Shell, 2n-Tube Pass',           short: '1-2 Shell',   isParallel: false, isShell: true,  isCross: false, phase: null },
-  crossflow_unmixed: { name: 'Aliran Silang (Both Unmixed)',    short: 'Silang',      isParallel: false, isShell: false, isCross: true,  phase: null },
-  condenser:         { name: 'Kondenser Stim (Perubahan Fasa)', short: 'Kondenser',   isParallel: false, isShell: false, isCross: false, phase: 'condenser' },
-  boiler:            { name: 'Pendidih / Boiler (Perubahan Fasa)', short: 'Pendidih', isParallel: false, isShell: false, isCross: false, phase: 'boiler' }
+export const FLUID_PROPS = {
+  water:  { name: 'Air',          cp: 4.18  }, // kJ/kg·K
+  oil:    { name: 'Minyak Enjin', cp: 2.13  },
+  glycol: { name: 'Coolant',      cp: 3.50  },
+  air:    { name: 'Udara',        cp: 1.005 }
 };
 
-// Kira keberkesanan ε bagi mana-mana konfigurasi (Çengel Jadual 11-4 / Incropera Jadual 11.3)
+const H_FG_STEAM = 2257; // kJ/kg (haba pendam pengewapan/kondensasi air pada 100°C)
+
+export const CONFIG_META = {
+  double_counter:    { name: 'Tiub Berganda (Berlawanan)',         short: 'Berlawanan',  isParallel: false, isShell: false, isCross: false, phase: null },
+  double_parallel:   { name: 'Tiub Berganda (Selari)',             short: 'Selari',      isParallel: true,  isShell: false, isCross: false, phase: null },
+  shell_1_2:         { name: '1-Shell, 2n-Tube Pass',              short: '1-2 Shell',   isParallel: false, isShell: true,  isCross: false, phase: null },
+  crossflow_unmixed: { name: 'Aliran Silang (Both Unmixed)',       short: 'Silang',      isParallel: false, isShell: false, isCross: true,  phase: null },
+  condenser:         { name: 'Kondenser Stim (Perubahan Fasa)',    short: 'Kondenser',   isParallel: false, isShell: false, isCross: false, phase: 'condenser' },
+  boiler:            { name: 'Pendidih / Boiler (Perubahan Fasa)', short: 'Pendidih',    isParallel: false, isShell: false, isCross: false, phase: 'boiler' }
+};
+
 export function evalEffectiveness(config, NTU, Cr) {
   if (NTU <= 0) return 0;
   const meta = CONFIG_META[config];
-  // Perubahan fasa (Cr = 0): semua konfigurasi mematuhi ε = 1 - exp(-NTU)
   if (meta.phase || Cr < 1e-4) {
     return 1 - Math.exp(-NTU);
   }
@@ -30,12 +37,10 @@ export function evalEffectiveness(config, NTU, Cr) {
     const eTerm = Math.exp(-NTU * root);
     return 2 / (1 + Cr + root * ((1 + eTerm) / Math.max(1e-6, 1 - eTerm)));
   }
-  // Aliran Silang (Both Unmixed) — korelasi piawai Incropera / Çengel
   const inner = Math.exp(-Cr * Math.pow(NTU, 0.78)) - 1;
   return 1 - Math.exp((1 / Cr) * Math.pow(NTU, 0.22) * inner);
 }
 
-// Kira Faktor Pembetulan F bagi 1-Shell 2n-Tube Pass secara analitikal
 export function calculateCorrectionFactorF(Th_in, Th_out, Tc_in, Tc_out) {
   const denomP = Th_in - Tc_in;
   const denomR = Tc_out - Tc_in;
@@ -45,39 +50,29 @@ export function calculateCorrectionFactorF(Th_in, Th_out, Tc_in, Tc_out) {
 
   const P = (Tc_out - Tc_in) / denomP;
   const R = (Th_in - Th_out) / denomR;
-
-  if (P <= 0 || P >= 1) {
-    return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
-  }
+  if (P <= 0 || P >= 1) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
 
   let F = 1.0;
   if (Math.abs(R - 1.0) < 1e-4) {
     const s2 = Math.SQRT2;
     const numW = 2 - P * (2 - s2);
     const denW = 2 - P * (2 + s2);
-    if (denW <= 0 || numW / denW <= 0) {
-      return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
-    }
+    if (denW <= 0 || numW / denW <= 0) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
     F = ((s2 * P) / (1 - P)) / Math.log(numW / denW);
   } else {
     const S = Math.sqrt(R * R + 1);
     const termA = (1 - P) / (1 - P * R);
     const numB = 2 - P * (R + 1 - S);
     const denB = 2 - P * (R + 1 + S);
-    if (termA <= 0 || denB <= 0 || numB / denB <= 0) {
-      return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
-    }
+    if (termA <= 0 || denB <= 0 || numB / denB <= 0) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
     F = (S * Math.log(termA)) / ((R - 1) * Math.log(numB / denB));
   }
 
-  if (!Number.isFinite(F) || F <= 0) {
-    return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
-  }
+  if (!Number.isFinite(F) || F <= 0) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
   F = Math.min(1.0, F);
   return { P, R, F, isInvalidF: false, isUnstableF: F < 0.75 };
 }
 
-// Kira Faktor F bagi Aliran Silang (Both Unmixed) melalui penyongsangan tepat NTU_cross vs NTU_counter
 export function calculateCrossFlowF(Th_in, Th_out, Tc_in, Tc_out) {
   const denomP = Th_in - Tc_in;
   const denomR = Tc_out - Tc_in;
@@ -87,12 +82,10 @@ export function calculateCrossFlowF(Th_in, Th_out, Tc_in, Tc_out) {
   const R = (Th_in - Th_out) / denomR;
   if (P <= 0 || P >= 1) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
 
-  // Cari ε dan Cr yang sepadan (ε = max(P, P*R), Cr = min(R, 1/R))
   const epsTarget = Math.max(P, P * R);
   const Cr = R <= 1 ? R : 1 / R;
   if (epsTarget >= 0.995) return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
 
-  // Cari NTU_cross secara bisection (0 .. 30)
   let lo = 0.0001, hi = 30;
   if (evalEffectiveness('crossflow_unmixed', hi, Cr) < epsTarget) {
     return { P, R, F: 0, isInvalidF: true, isUnstableF: true };
@@ -103,7 +96,6 @@ export function calculateCrossFlowF(Th_in, Th_out, Tc_in, Tc_out) {
   }
   const ntuCross = 0.5 * (lo + hi);
 
-  // Cari NTU_counter secara analitikal tepat
   let ntuCounter = 0;
   if (Math.abs(Cr - 1.0) < 1e-4) {
     ntuCounter = epsTarget / (1 - epsTarget);
@@ -138,31 +130,46 @@ export function evalProfileAt(xi, Th_in, Th_out, Tc_in, Tc_out, isParallel, dT1,
 }
 
 export function calculateHeatExchanger(params) {
-  const { mode, config, Th_in, Tc_in, U, Q, A_rating, Ch, Cc, tubeOD, tubeCount } = params;
+  const {
+    mode, config, Th_in, Tc_in, U, Q, A_rating,
+    hotFluid = 'oil', coldFluid = 'water',
+    mh = 1.2, mc = 0.8,
+    tubeOD, tubeCount
+  } = params;
+
   const meta = CONFIG_META[config];
+  const fHot = FLUID_PROPS[hotFluid] || FLUID_PROPS.oil;
+  const fCold = FLUID_PROPS[coldFluid] || FLUID_PROPS.water;
+  const cp_h = fHot.cp; // kJ/kg·K
+  const cp_c = fCold.cp;
+  const hotFluidName = meta.phase === 'condenser' ? 'Stim Tepu' : fHot.name;
+  const coldFluidName = meta.phase === 'boiler' ? 'Air Mendidih' : fCold.name;
+
+  // Kapasiti haba daripada aliran jisim bagi Mod Rating (kW/K = kg/s * kJ/kg·K)
+  const Ch_in = mh * cp_h;
+  const Cc_in = mc * cp_c;
 
   let Th_out = meta.phase === 'condenser' ? Th_in : params.Th_out;
   let Tc_out = meta.phase === 'boiler' ? Tc_in : params.Tc_out;
   let effQ = Q;
   let epsilon = 0, NTU = 0, Cr = 0, Cmin = 0, Cmax = 0;
 
-  // 1. Mod Rating (ε-NTU) vs Mod Reka Bentuk (LMTD)
   if (mode === 'rating') {
     if (meta.phase === 'condenser') {
-      Cmin = Cc; Cmax = Infinity; Cr = 0;
+      Cmin = Cc_in; Cmax = Infinity; Cr = 0;
     } else if (meta.phase === 'boiler') {
-      Cmin = Ch; Cmax = Infinity; Cr = 0;
+      Cmin = Ch_in; Cmax = Infinity; Cr = 0;
     } else {
-      Cmin = Math.min(Ch, Cc);
-      Cmax = Math.max(Ch, Cc);
+      Cmin = Math.min(Ch_in, Cc_in);
+      Cmax = Math.max(Ch_in, Cc_in);
       Cr = Cmin / Cmax;
     }
     NTU = (U * A_rating) / (Cmin * 1000);
     epsilon = Math.max(0, Math.min(0.999, evalEffectiveness(config, NTU, Cr)));
     effQ = epsilon * Cmin * Math.max(0, Th_in - Tc_in);
 
-    Th_out = meta.phase === 'condenser' ? Th_in : Th_in - effQ / Ch;
-    Tc_out = meta.phase === 'boiler' ? Tc_in : Tc_in + effQ / Cc;
+    Th_out = meta.phase === 'condenser' ? Th_in : Th_in - effQ / Ch_in;
+    Tc_out = meta.phase === 'boiler' ? Tc_in : Tc_in + effQ / Cc_in;
   } else {
     if (meta.phase === 'condenser') {
       const dTc = Math.max(0.1, Tc_out - Tc_in);
@@ -180,20 +187,21 @@ export function calculateHeatExchanger(params) {
     epsilon = (Th_in - Tc_in) > 0.1 ? Math.min(1, effQ / (Cmin * (Th_in - Tc_in))) : 0;
   }
 
-  const effCh = meta.phase === 'condenser' ? Infinity : (mode === 'rating' ? Ch : effQ / Math.max(0.1, Th_in - Th_out));
-  const effCc = meta.phase === 'boiler' ? Infinity : (mode === 'rating' ? Cc : effQ / Math.max(0.1, Tc_out - Tc_in));
+  const effCh = meta.phase === 'condenser' ? Infinity : (mode === 'rating' ? Ch_in : effQ / Math.max(0.1, Th_in - Th_out));
+  const effCc = meta.phase === 'boiler' ? Infinity : (mode === 'rating' ? Cc_in : effQ / Math.max(0.1, Tc_out - Tc_in));
 
-  // 2. Beza Suhu Hujung ΔT1 & ΔT2
+  // Aliran jisim (kg/s) — konsisten dengan persamaan buku teks Q = ṁ·c_p·ΔT (atau Q = ṁ·h_fg untuk perubahan fasa)
+  const effMh = meta.phase === 'condenser' ? (effQ / H_FG_STEAM) : (mode === 'rating' ? mh : effCh / cp_h);
+  const effMc = meta.phase === 'boiler' ? (effQ / H_FG_STEAM) : (mode === 'rating' ? mc : effCc / cp_c);
+
   const dT1 = meta.isParallel ? (Th_in - Tc_in) : (Th_in - Tc_out);
   const dT2 = meta.isParallel ? (Th_out - Tc_out) : (Th_out - Tc_in);
 
   const lmtdRes = calculateLMTDValue(dT1, dT2);
   const amtd = (dT1 + dT2) / 2;
 
-  // 3. Faktor Pembetulan F Automatik
   let P = 0, R = 0, F = 1.0, isInvalidF = false, isUnstableF = false;
   if (meta.phase) {
-    // Perubahan fasa (Cr = 0): F = 1.00 sentiasa (tidak bergantung susunan aliran)
     P = (Tc_out - Tc_in) / Math.max(0.1, Th_in - Tc_in);
     R = meta.phase === 'condenser' ? 0 : Infinity;
     F = 1.0;
@@ -215,7 +223,6 @@ export function calculateHeatExchanger(params) {
   const lmtdEff = isInvalid ? 0 : lmtd * F;
   const amtdError = (!lmtdRes.isInvalid && lmtd > 0) ? ((amtd - lmtd) / lmtd) * 100 : 0;
 
-  // 4. Luas Permukaan A, Panjang Tiub L & Kos (RM 1,200/m²)
   let area = 0;
   if (mode === 'design') {
     area = (!isInvalid && lmtdEff > 0 && U > 0) ? (effQ * 1000) / (U * lmtdEff) : 0;
@@ -231,7 +238,6 @@ export function calculateHeatExchanger(params) {
   const avgFluxLMTD = isInvalid ? 0 : (U * lmtdEff) / 1000;
   const avgFluxAMTD = isInvalid ? 0 : (U * amtd * F) / 1000;
 
-  // 5. Diagnosis Fizikal & Amaran Termodinamik
   let statusBadge = 'Sah & Optimum';
   let diagnosis = { level: 'good', text: '' };
 
@@ -270,8 +276,8 @@ export function calculateHeatExchanger(params) {
     diagnosis = {
       level: 'info',
       text: meta.phase === 'condenser'
-        ? `Kondenser Isoterma (Cr = 0, F = 1.00): Stim terkondensasi pada suhu malar ${Th_in}°C; keberkesanan mematuhi ε = 1 − exp(−NTU) = ${(epsilon*100).toFixed(1)}%.`
-        : `Pendidih / Boiler Isoterma (Cr = 0, F = 1.00): Bendalir sejuk mendidih pada suhu malar ${Tc_in}°C; keberkesanan mematuhi ε = 1 − exp(−NTU) = ${(epsilon*100).toFixed(1)}%.`
+        ? `Kondenser Isoterma (Cr = 0, F = 1.00): Stim terkondensasi (ṁ_h = ${effMh.toFixed(3)} kg/s) pada suhu malar ${Th_in}°C; ε = 1 − exp(−NTU) = ${(epsilon*100).toFixed(1)}%.`
+        : `Pendidih / Boiler Isoterma (Cr = 0, F = 1.00): Air mendidih (ṁ_c = ${effMc.toFixed(3)} kg/s) pada suhu malar ${Tc_in}°C; ε = 1 − exp(−NTU) = ${(epsilon*100).toFixed(1)}%.`
     };
   } else if (!meta.isParallel && Tc_out > Th_out) {
     statusBadge = 'Temp. Cross Sah';
@@ -296,6 +302,7 @@ export function calculateHeatExchanger(params) {
 
   return {
     meta, Th_out, Tc_out, effQ, effCh, effCc,
+    cp_h, cp_c, hotFluidName, coldFluidName, effMh, effMc,
     dT1, dT2, lmtd, lmtdEff, amtd, amtdError,
     P, R, F, isInvalid, isInvalidF, isUnstableF, isSpecial: lmtdRes.isSpecial,
     area, tubeLength, costRM, avgFluxLMTD, avgFluxAMTD,

@@ -293,8 +293,8 @@ export function generateHexReportHTML(params, res) {
   <div class="intent-box">
     <h3>Ringkasan Konfigurasi &amp; Sasaran Terma</h3>
     <ul>
-      <li><strong>Aliran Panas:</strong> T<sub>h,in</sub> = ${params.Th_in}°C → T<sub>h,out</sub> = ${res.Th_out.toFixed(1)}°C (Kapasiti haba C<sub>h</sub> = ${Number.isFinite(res.effCh) ? res.effCh.toFixed(2) + ' kW/K' : '∞ (Kondensasi)'}).</li>
-      <li><strong>Aliran Sejuk:</strong> T<sub>c,in</sub> = ${params.Tc_in}°C → T<sub>c,out</sub> = ${res.Tc_out.toFixed(1)}°C (Kapasiti haba C<sub>c</sub> = ${Number.isFinite(res.effCc) ? res.effCc.toFixed(2) + ' kW/K' : '∞ (Pendidihan)'}).</li>
+      <li><strong>Aliran Panas (${res.hotFluidName}):</strong> T<sub>h,in</sub> = ${params.Th_in}°C → T<sub>h,out</sub> = ${res.Th_out.toFixed(1)}°C | <strong>ṁ<sub>h</sub> = ${res.effMh.toFixed(2)} kg/s</strong> (${res.meta.phase === 'condenser' ? 'h<sub>fg</sub> = 2257 kJ/kg' : 'c<sub>p,h</sub> = ' + res.cp_h.toFixed(2) + ' kJ/kg·K'}, C<sub>h</sub> = ${Number.isFinite(res.effCh) ? res.effCh.toFixed(2) + ' kW/K' : '∞'}).</li>
+      <li><strong>Aliran Sejuk (${res.coldFluidName}):</strong> T<sub>c,in</sub> = ${params.Tc_in}°C → T<sub>c,out</sub> = ${res.Tc_out.toFixed(1)}°C | <strong>ṁ<sub>c</sub> = ${res.effMc.toFixed(2)} kg/s</strong> (${res.meta.phase === 'boiler' ? 'h<sub>fg</sub> = 2257 kJ/kg' : 'c<sub>p,c</sub> = ' + res.cp_c.toFixed(2) + ' kJ/kg·K'}, C<sub>c</sub> = ${Number.isFinite(res.effCc) ? res.effCc.toFixed(2) + ' kW/K' : '∞'}).</li>
       <li><strong>Spesifikasi Perkakas:</strong> ${res.meta.name} dengan U = ${params.U} W/m²·K, OD = ${(params.tubeOD * 1000).toFixed(1)} mm, N<sub>t</sub> = ${params.tubeCount} tiub.</li>
     </ul>
   </div>

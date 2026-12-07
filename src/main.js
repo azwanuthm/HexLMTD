@@ -4,18 +4,20 @@ import { renderHexCharts } from './charts.js';
 import { generateHexReportHTML } from './reportExporter.js';
 
 const PRESETS = {
-  oil_cooler:   { mode: 'design', config: 'shell_1_2',       Th_in: 110, Th_out: 65,  Tc_in: 25, Tc_out: 45,  U: 350,  Q: 85,  A_rating: 8.5,  Ch: 2.5, Cc: 3.0, nt: 32 },
-  boiler_feed:  { mode: 'design', config: 'double_counter',  Th_in: 210, Th_out: 140, Tc_in: 35, Tc_out: 115, U: 1200, Q: 350, A_rating: 10.0, Ch: 5.0, Cc: 4.4 },
-  hvac_chiller: { mode: 'design', config: 'shell_1_2',       Th_in: 75,  Th_out: 45,  Tc_in: 12, Tc_out: 28,  U: 850,  Q: 45,  A_rating: 4.0,  Ch: 1.5, Cc: 2.8, nt: 32 },
-  temp_cross:   { mode: 'design', config: 'double_parallel', Th_in: 130, Th_out: 60,  Tc_in: 20, Tc_out: 75,  U: 600,  Q: 90,  A_rating: 8.0,  Ch: 2.0, Cc: 2.0 },
-  equal_dt:     { mode: 'design', config: 'double_counter',  Th_in: 150, Th_out: 90,  Tc_in: 30, Tc_out: 90,  U: 500,  Q: 100, A_rating: 6.0,  Ch: 1.7, Cc: 1.7 },
-  rating_demo:     { mode: 'rating', config: 'double_counter',    Th_in: 160, Th_out: 90,  Tc_in: 25, Tc_out: 70,  U: 650,  Q: 120, A_rating: 12.0, Ch: 2.5, Cc: 3.2 },
-  condenser_steam: { mode: 'design', config: 'condenser',         Th_in: 100, Th_out: 100, Tc_in: 25, Tc_out: 65,  U: 1800, Q: 250, A_rating: 6.0,  Ch: 9.9, Cc: 6.2, nt: 32 },
-  radiator_cross:  { mode: 'design', config: 'crossflow_unmixed', Th_in: 95,  Th_out: 75,  Tc_in: 30, Tc_out: 55,  U: 160,  Q: 40,  A_rating: 8.0,  Ch: 2.0, Cc: 1.6, nt: 64 }
+  oil_cooler:      { mode: 'design', config: 'shell_1_2',         hotFluid: 'oil',    coldFluid: 'water',  Th_in: 110, Th_out: 65,  Tc_in: 25, Tc_out: 45,  U: 350,  Q: 85,  A_rating: 8.5,  mh: 0.90, mc: 1.00, nt: 32 },
+  boiler_feed:     { mode: 'design', config: 'double_counter',    hotFluid: 'water',  coldFluid: 'water',  Th_in: 210, Th_out: 140, Tc_in: 35, Tc_out: 115, U: 1200, Q: 350, A_rating: 10.0, mh: 1.20, mc: 1.05 },
+  hvac_chiller:    { mode: 'design', config: 'shell_1_2',         hotFluid: 'water',  coldFluid: 'glycol', Th_in: 75,  Th_out: 45,  Tc_in: 12, Tc_out: 28,  U: 850,  Q: 45,  A_rating: 4.0,  mh: 0.35, mc: 0.80, nt: 32 },
+  temp_cross:      { mode: 'design', config: 'double_parallel',   hotFluid: 'oil',    coldFluid: 'water',  Th_in: 130, Th_out: 60,  Tc_in: 20, Tc_out: 75,  U: 600,  Q: 90,  A_rating: 8.0,  mh: 0.60, mc: 0.40 },
+  equal_dt:        { mode: 'design', config: 'double_counter',    hotFluid: 'water',  coldFluid: 'water',  Th_in: 150, Th_out: 90,  Tc_in: 30, Tc_out: 90,  U: 500,  Q: 100, A_rating: 6.0,  mh: 0.40, mc: 0.40 },
+  rating_demo:     { mode: 'rating', config: 'double_counter',    hotFluid: 'oil',    coldFluid: 'water',  Th_in: 160, Th_out: 90,  Tc_in: 25, Tc_out: 70,  U: 650,  Q: 120, A_rating: 12.0, mh: 1.20, mc: 0.80 },
+  condenser_steam: { mode: 'design', config: 'condenser',         hotFluid: 'water',  coldFluid: 'water',  Th_in: 100, Th_out: 100, Tc_in: 25, Tc_out: 65,  U: 1800, Q: 250, A_rating: 6.0,  mh: 0.15, mc: 1.50, nt: 32 },
+  radiator_cross:  { mode: 'design', config: 'crossflow_unmixed', hotFluid: 'glycol', coldFluid: 'air',    Th_in: 95,  Th_out: 75,  Tc_in: 30, Tc_out: 55,  U: 160,  Q: 40,  A_rating: 8.0,  mh: 0.55, mc: 1.60, nt: 64 }
 };
 
 const els = {
   configSelect: document.getElementById('configSelect'),
+  hotFluidSelect: document.getElementById('hotFluidSelect'),
+  coldFluidSelect: document.getElementById('coldFluidSelect'),
   sliderThIn: document.getElementById('sliderThIn'),
   sliderThOut: document.getElementById('sliderThOut'),
   sliderTcIn: document.getElementById('sliderTcIn'),
@@ -23,8 +25,8 @@ const els = {
   sliderU: document.getElementById('sliderU'),
   sliderQ: document.getElementById('sliderQ'),
   sliderARating: document.getElementById('sliderARating'),
-  sliderCh: document.getElementById('sliderCh'),
-  sliderCc: document.getElementById('sliderCc'),
+  sliderMh: document.getElementById('sliderMh'),
+  sliderMc: document.getElementById('sliderMc'),
   tubeOD: document.getElementById('tubeOD'),
   tubeCount: document.getElementById('tubeCount'),
   tubeCountLocked: document.getElementById('tubeCountLocked'),
@@ -37,8 +39,10 @@ const els = {
   valU: document.getElementById('valU'),
   valQ: document.getElementById('valQ'),
   valARating: document.getElementById('valARating'),
-  valCh: document.getElementById('valCh'),
-  valCc: document.getElementById('valCc'),
+  valMh: document.getElementById('valMh'),
+  valMc: document.getElementById('valMc'),
+  valChAuto: document.getElementById('valChAuto'),
+  valCcAuto: document.getElementById('valCcAuto'),
   designInputsBox: document.getElementById('designInputsBox'),
   ratingInputsBox: document.getElementById('ratingInputsBox'),
   toggleCallouts: document.getElementById('toggleCallouts'),
@@ -71,6 +75,7 @@ const els = {
   mAreaLbl: document.getElementById('mAreaLbl'),
   mArea: document.getElementById('mArea'),
   mLength: document.getElementById('mLength'),
+  mMassFlow: document.getElementById('mMassFlow'),
   mQOut: document.getElementById('mQOut'),
   mCost: document.getElementById('mCost'),
   chartTemp: document.getElementById('chartTemp'),
@@ -211,12 +216,12 @@ function renderCalculationTab(params, res) {
       </div>
 
       <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-2">2. Imbangan Tenaga Bendalir</h3>
-        <div class="space-y-1.5 text-xs font-mono text-slate-800">
-          <div class="flex justify-between"><span>Kapasiti Panas (C<sub>h</sub>)</span><strong>${Number.isFinite(res.effCh) ? res.effCh.toFixed(2) + ' kW/K' : '∞ (Fasa Malar)'}</strong></div>
-          <div class="flex justify-between"><span>Kapasiti Sejuk (C<sub>c</sub>)</span><strong>${Number.isFinite(res.effCc) ? res.effCc.toFixed(2) + ' kW/K' : '∞ (Fasa Malar)'}</strong></div>
-          <div class="flex justify-between"><span>Nisbah Kapasiti (C<sub>r</sub>)</span><strong>${res.Cr.toFixed(3)}</strong></div>
-          <div class="flex justify-between"><span>Beban Haba (Q̇)</span><strong>${res.effQ.toFixed(1)} kW</strong></div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-2">2. Imbangan Tenaga (Q̇ = ṁ·c<sub>p</sub>·ΔT)</h3>
+        <div class="space-y-1 text-[11px] font-mono text-slate-800">
+          <div class="flex justify-between"><span>Panas (${res.hotFluidName})</span><strong>ṁ<sub>h</sub>=${res.effMh.toFixed(2)} kg/s | C<sub>h</sub>=${Number.isFinite(res.effCh) ? res.effCh.toFixed(2) : '∞'}</strong></div>
+          <div class="flex justify-between"><span>Sejuk (${res.coldFluidName})</span><strong>ṁ<sub>c</sub>=${res.effMc.toFixed(2)} kg/s | C<sub>c</sub>=${Number.isFinite(res.effCc) ? res.effCc.toFixed(2) : '∞'}</strong></div>
+          <div class="flex justify-between"><span>c<sub>p,h</sub> | c<sub>p,c</sub> (kJ/kgK)</span><strong>${res.meta.phase === 'condenser' ? 'h_fg' : res.cp_h.toFixed(2)} | ${res.meta.phase === 'boiler' ? 'h_fg' : res.cp_c.toFixed(2)}</strong></div>
+          <div class="flex justify-between"><span>Nisbah C<sub>r</sub> | Q̇</span><strong>${res.Cr.toFixed(3)} | ${res.effQ.toFixed(1)} kW</strong></div>
         </div>
       </div>
 
@@ -404,8 +409,10 @@ function update() {
     U: Number(els.sliderU.value),
     Q: Number(els.sliderQ.value),
     A_rating: Number(els.sliderARating.value),
-    Ch: Number(els.sliderCh.value),
-    Cc: Number(els.sliderCc.value),
+    hotFluid: els.hotFluidSelect.value,
+    coldFluid: els.coldFluidSelect.value,
+    mh: Number(els.sliderMh.value),
+    mc: Number(els.sliderMc.value),
     tubeOD: Number(els.tubeOD.value),
     tubeCount: (els.configSelect.value === 'double_counter' || els.configSelect.value === 'double_parallel') ? 1 : Number(els.tubeCount.value)
   };
@@ -422,8 +429,10 @@ function update() {
   els.valU.textContent = `${params.U} W/m²K`;
   els.valQ.textContent = `${params.Q} kW`;
   els.valARating.textContent = `${params.A_rating.toFixed(1)} m²`;
-  els.valCh.textContent = params.Ch.toFixed(1);
-  els.valCc.textContent = params.Cc.toFixed(1);
+  els.valMh.textContent = params.mh.toFixed(2);
+  els.valMc.textContent = params.mc.toFixed(2);
+  els.valChAuto.textContent = Number.isFinite(res.effCh) ? `${res.effCh.toFixed(2)} kW/K` : '∞';
+  els.valCcAuto.textContent = Number.isFinite(res.effCc) ? `${res.effCc.toFixed(2)} kW/K` : '∞';
 
   els.activeContextPill.textContent = `${res.meta.short} | ${appMode === 'design' ? 'Reka Bentuk' : 'ε-NTU'} | Th:${params.Th_in}→${res.Th_out.toFixed(0)}°C | Tc:${params.Tc_in}→${res.Tc_out.toFixed(0)}°C | F=${res.isInvalidF ? 'N/A' : res.F.toFixed(2)}`;
   els.fFactorLabel.textContent = res.isInvalidF ? 'F = TIDAK SAH (Asimptot)' : `F = ${res.F.toFixed(3)} (P=${res.P.toFixed(2)}, R=${res.R.toFixed(2)})`;
@@ -435,6 +444,7 @@ function update() {
   els.mAMTD.textContent = res.isInvalid ? 'N/A' : `${res.amtd.toFixed(1)}°C (+${res.amtdError.toFixed(1)}%)`;
   els.mArea.textContent = res.isInvalid ? 'RALAT' : `${res.area.toFixed(2)} m²`;
   els.mLength.textContent = res.isInvalid ? 'N/A' : `${res.tubeLength.toFixed(2)} m`;
+  els.mMassFlow.textContent = `${res.effMh.toFixed(2)} | ${res.effMc.toFixed(2)} kg/s`;
   els.mQOut.textContent = `${res.effQ.toFixed(1)} kW`;
   els.mCost.textContent = res.isInvalid ? 'N/A' : `RM ${Math.round(res.costRM).toLocaleString('ms-MY')}`;
 
@@ -463,6 +473,10 @@ function update() {
   const isDoublePipeCfg = els.configSelect.value === 'double_counter' || els.configSelect.value === 'double_parallel';
   els.tubeCount.classList.toggle('hidden', isDoublePipeCfg);
   els.tubeCountLocked.classList.toggle('hidden', !isDoublePipeCfg);
+  els.hotFluidSelect.disabled = isCondenser;
+  els.hotFluidSelect.classList.toggle('opacity-40', isCondenser);
+  els.coldFluidSelect.disabled = isBoiler;
+  els.coldFluidSelect.classList.toggle('opacity-40', isBoiler);
   syncQuizUI();
 
   if (activeTab === 'sim') {
@@ -483,7 +497,7 @@ function update() {
 }
 
 // Pendengar Acara
-['configSelect', 'sliderThIn', 'sliderThOut', 'sliderTcIn', 'sliderTcOut', 'sliderU', 'sliderQ', 'sliderARating', 'sliderCh', 'sliderCc', 'tubeOD', 'tubeCount'].forEach(id => {
+['configSelect', 'hotFluidSelect', 'coldFluidSelect', 'sliderThIn', 'sliderThOut', 'sliderTcIn', 'sliderTcOut', 'sliderU', 'sliderQ', 'sliderARating', 'sliderMh', 'sliderMc', 'tubeOD', 'tubeCount'].forEach(id => {
   els[id].addEventListener('input', () => {
     activePreset = null;
     update();
@@ -515,8 +529,10 @@ document.querySelectorAll('.preset-btn').forEach(btn => {
     els.sliderU.value = p.U;
     els.sliderQ.value = p.Q;
     els.sliderARating.value = p.A_rating;
-    els.sliderCh.value = p.Ch;
-    els.sliderCc.value = p.Cc;
+    els.hotFluidSelect.value = p.hotFluid;
+    els.coldFluidSelect.value = p.coldFluid;
+    els.sliderMh.value = p.mh;
+    els.sliderMc.value = p.mc;
     if (p.nt) els.tubeCount.value = String(p.nt);
     update();
   });

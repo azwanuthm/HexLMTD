@@ -129,6 +129,26 @@
               <option value="boiler">Perubahan Fasa — Pendidih / Boiler (T_c Malar, Cr = 0)</option>
             </select>
           </div>
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <div>
+              <label class="block text-[10px] font-semibold text-rose-700 mb-0.5">Bendalir Panas (c<sub>p,h</sub>)</label>
+              <select id="hotFluidSelect" class="w-full text-[11px] border border-rose-200 rounded-md px-1.5 py-1 bg-rose-50/40 text-slate-800">
+                <option value="oil" selected>Minyak (2.13)</option>
+                <option value="water">Air (4.18)</option>
+                <option value="glycol">Coolant (3.50)</option>
+                <option value="air">Udara (1.01)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-sky-700 mb-0.5">Bendalir Sejuk (c<sub>p,c</sub>)</label>
+              <select id="coldFluidSelect" class="w-full text-[11px] border border-sky-200 rounded-md px-1.5 py-1 bg-sky-50/40 text-slate-800">
+                <option value="water" selected>Air (4.18)</option>
+                <option value="air">Udara (1.01)</option>
+                <option value="glycol">Coolant (3.50)</option>
+                <option value="oil">Minyak (2.13)</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <hr class="border-slate-100" />
@@ -233,18 +253,22 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <div class="flex justify-between text-[10px] mb-0.5">
-                  <span class="font-medium text-rose-800">C<sub>h</sub> (kW/K)</span>
-                  <span id="valCh" class="font-bold font-mono text-rose-700">2.5</span>
+                  <span class="font-medium text-rose-800">ṁ<sub>h</sub> (kg/s)</span>
+                  <span id="valMh" class="font-bold font-mono text-rose-700">1.20</span>
                 </div>
-                <input type="range" id="sliderCh" min="0.5" max="10" value="2.5" step="0.1" class="w-full hot-range" />
+                <input type="range" id="sliderMh" min="0.10" max="5.00" value="1.20" step="0.05" class="w-full hot-range" />
               </div>
               <div>
                 <div class="flex justify-between text-[10px] mb-0.5">
-                  <span class="font-medium text-sky-800">C<sub>c</sub> (kW/K)</span>
-                  <span id="valCc" class="font-bold font-mono text-sky-700">3.0</span>
+                  <span class="font-medium text-sky-800">ṁ<sub>c</sub> (kg/s)</span>
+                  <span id="valMc" class="font-bold font-mono text-sky-700">0.80</span>
                 </div>
-                <input type="range" id="sliderCc" min="0.5" max="10" value="3.0" step="0.1" class="w-full cold-range" />
+                <input type="range" id="sliderMc" min="0.10" max="5.00" value="0.80" step="0.05" class="w-full cold-range" />
               </div>
+            </div>
+            <div class="flex justify-between text-[10px] font-mono bg-white/80 rounded px-2 py-1 border border-emerald-200 text-slate-700">
+              <span>C<sub>h</sub>=<strong id="valChAuto" class="text-rose-700">-</strong></span>
+              <span>C<sub>c</sub>=<strong id="valCcAuto" class="text-sky-700">-</strong></span>
             </div>
           </div>
 
@@ -372,6 +396,7 @@
             <div class="flex justify-between"><span class="text-slate-400">AMTD | Ralat</span><span id="mAMTD" class="text-slate-200">-</span></div>
             <div class="flex justify-between pt-1.5 border-t border-slate-800"><span id="mAreaLbl" class="text-slate-300">Luas Diperlukan (A)</span><span id="mArea" class="font-bold text-emerald-400">-</span></div>
             <div class="flex justify-between"><span class="text-slate-300">Panjang Tiub (L)</span><span id="mLength" class="font-bold text-cyan-300">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-300">Aliran Jisim (ṁ<sub>h</sub>|ṁ<sub>c</sub>)</span><span id="mMassFlow" class="font-bold text-sky-300">-</span></div>
             <div class="flex justify-between"><span class="text-slate-300">Beban Haba (Q̇)</span><span id="mQOut" class="font-bold text-rose-400">-</span></div>
             <div class="flex justify-between"><span class="text-slate-300">Anggaran Kos</span><span id="mCost" class="font-bold text-amber-300">-</span></div>
           </div>

@@ -306,18 +306,23 @@ export class HexLMTDSim {
     ctx.fillStyle = '#64748b';
     ctx.fillRect(b.x1 - 4, shellTop, 8, shellH);
 
-    // Nozel Shell Panas (Masuk Atas Kiri, Keluar Bawah Kanan)
+    // Ruang lega lengkungan U-tube supaya sentiasa kemas DI DALAM kerang kanan!
+    const maxURad = shellH * 0.34;
+    const uEndX = b.x2 - maxURad - 18;
+    const baffleSpan = Math.max(80, uEndX - b.x1 - 10);
+
+    // Nozel Shell Panas (Masuk Atas Kiri, Keluar Bawah Kanan sebelum bonet lengkung)
     ctx.fillStyle = '#fee2e2'; ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.6;
     ctx.fillRect(b.x1 + 18, shellTop - 20, 18, 20);
     ctx.strokeRect(b.x1 + 18, shellTop - 20, 18, 20);
-    ctx.fillRect(b.x2 - 46, shellBot, 18, 20);
-    ctx.strokeRect(b.x2 - 46, shellBot, 18, 20);
+    ctx.fillRect(b.x2 - 58, shellBot, 18, 20);
+    ctx.strokeRect(b.x2 - 58, shellBot, 18, 20);
 
     // 2. Sesekat (Baffles) dalam Shell yang memaksa aliran zig-zag
     ctx.strokeStyle = '#475569'; ctx.lineWidth = 3.2;
     const nBaffles = 4;
     for (let i = 1; i <= nBaffles; i++) {
-      const bx = b.x1 + (i / (nBaffles + 1)) * (b.pipeW - 32);
+      const bx = b.x1 + (i / (nBaffles + 1)) * baffleSpan;
       const fromTop = i % 2 === 1;
       ctx.beginPath();
       ctx.moveTo(bx, fromTop ? shellTop : shellBot);
@@ -326,7 +331,6 @@ export class HexLMTDSim {
     }
 
     // 3. Berkas Tiub-U (2-Pass): Pass 1 (Bawah: Kiri -> Kanan), Pusingan-U di Kanan, Pass 2 (Atas: Kanan -> Kiri)
-    const uEndX = b.x2 - 34;
     const passOffsets = [0.18, 0.34]; // 2 pasangan tiub-U
     passOffsets.forEach((off) => {
       const yBot = b.midY + shellH * off;
@@ -352,7 +356,7 @@ export class HexLMTDSim {
       if (!options.isPaused) { p.xi += p.speed * 0.85; if (p.xi > 1) p.xi -= 1; }
       const prof = evalProfileAt(p.xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, false, results.dT1, results.dT2);
       const rgb = tempToRGB(prof.Th);
-      const px = b.x1 + 8 + p.xi * (b.pipeW - 42);
+      const px = b.x1 + 8 + p.xi * Math.max(80, uEndX + maxURad * 0.55 - b.x1);
       // Gelombang sinus zig-zag mengikut kedudukan 4 sesekat
       const wave = Math.sin(p.xi * Math.PI * (nBaffles + 1));
       const py = b.midY + wave * (shellH * 0.34) + (p.lane - 0.5) * 26;
