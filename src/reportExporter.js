@@ -349,6 +349,11 @@ export function generateHexReportHTML(params, res) {
       A = Q̇ / (U·F·LMTD) = <span class="mono">${res.isInvalid ? 'RALAT' : res.area.toFixed(2) + ' m²'}</span> &nbsp;|&nbsp;
       L = A / (N<sub>t</sub>·π·OD) = <span class="mono">${res.isInvalid ? 'N/A' : res.tubeLength.toFixed(2) + ' m'}</span> &nbsp;|&nbsp;
       Kos = <span class="mono">${res.isInvalid ? 'N/A' : 'RM ' + Math.round(res.costRM).toLocaleString('ms-MY')}</span></p>
+    <p><strong>d) Anggaran Kerugian Pam Sisi Tiub (Darcy-Weisbach, η<sub>pam</sub> = 70%):</strong><br/>
+      V = <span class="mono">${res.tubePump.velocity.toFixed(2)} m/s</span> &nbsp;|&nbsp;
+      Re = <span class="mono">${Math.round(res.tubePump.Re).toLocaleString('ms-MY')} (${res.tubePump.regime})</span> &nbsp;|&nbsp;
+      ΔP<sub>tiub</sub> = <span class="mono">${res.isInvalid ? 'N/A' : res.tubePump.dP_kPa.toFixed(1) + ' kPa'}</span> &nbsp;|&nbsp;
+      Ẇ<sub>pam</sub> = <span class="mono">${res.isInvalid ? 'N/A' : (res.tubePump.powerW >= 1000 ? (res.tubePump.powerW / 1000).toFixed(2) + ' kW' : Math.round(res.tubePump.powerW) + ' W')}</span></p>
   </div>
 
   <h3>Penanda Aras Kejuruteraan (Sanity Check Gauges)</h3>
@@ -394,7 +399,7 @@ export function generateHexReportHTML(params, res) {
       <h4>6.2 Andaian Pekali U, Geometri &amp; Konfigurasi</h4>
       <ul>
         <li><strong>Pekali Haba Keseluruhan (U) Malar:</strong> Nilai <em>U = ${params.U} W/m²·K</em> ditetapkan seragam sepanjang keseluruhan panjang tiub (<em>x/L = 0 → 1</em>).</li>
-        <li><strong>Saiz Kerang (D<sub>s</sub>) &amp; Penurunan Tekanan (ΔP) Diabaikan:</strong> Diameter kerang, jarak sesekat (<em>baffle spacing</em>), halaju aliran luar tiub, dan kuasa pam (<em>ΔP</em>) tidak dimodelkan secara langsung — reka bentuk terperinci memerlukan kaedah <em>Kern</em> atau <em>Bell-Delaware</em>.</li>
+        <li><strong>Kerugian Pam Sisi Tiub vs. Sisi Kerang:</strong> Penurunan tekanan ΔP dan kuasa pam Ẇ<sub>pam</sub> (η=70%) dianggarkan untuk <strong>sisi tiub sahaja</strong> (Darcy-Weisbach, D<sub>i</sub>≈0.85·OD). Kerugian sisi kerang (D<sub>s</sub> &amp; jarak sesekat) memerlukan kaedah <em>Kern / Bell-Delaware</em>.</li>
         <li><strong>Faktor Kekotoran (Fouling, R<sub>f</sub>):</strong> Nilai <em>U</em> yang dimasukkan dianggap sudah mewakili keadaan operasi; di loji sebenar, enapan/kerak menurunkan <em>U</em> dan memerlukan margin keselamatan luas (+15%–25%).</li>
         <li><strong>Penghampiran Dinding Nipis:</strong> Luas permukaan dikira menggunakan diameter luar sahaja (<em>A = N<sub>t</sub>·π·OD·L</em>) tanpa mengasingkan <em>A<sub>i</sub></em>, <em>A<sub>o</sub></em>, dan rintangan dinding.</li>
         <li><strong>Konfigurasi Laluan &amp; N<sub>t</sub>:</strong> Hanya Tiub Berganda dikunci pada <em>N<sub>t</sub> = 1</em>. Konfigurasi <em>1-Shell 2n-Tube</em>, <em>Aliran Silang (Both Unmixed)</em>, <em>Kondenser</em>, dan <em>Pendidih</em> menyokong berkas tiub berganda (16–128 tiub) dengan pengiraan <em>F(P, R)</em> automatik.</li>

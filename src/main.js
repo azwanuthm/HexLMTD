@@ -93,7 +93,11 @@ const els = {
   mLength: document.getElementById('mLength'),
   mMassFlow: document.getElementById('mMassFlow'),
   mQOut: document.getElementById('mQOut'),
+  mPumpLoss: document.getElementById('mPumpLoss'),
   mCost: document.getElementById('mCost'),
+  valTubeV: document.getElementById('valTubeV'),
+  valTubeDP: document.getElementById('valTubeDP'),
+  valTubeW: document.getElementById('valTubeW'),
   chartTemp: document.getElementById('chartTemp'),
   chartFlux: document.getElementById('chartFlux'),
   chart1Meta: document.getElementById('chart1Meta'),
@@ -290,6 +294,11 @@ function renderCalculationTab(params, res) {
           <div class="md:col-span-6 font-mono text-slate-600">L = A / (N<sub>t</sub> · π · OD) = ${res.area.toFixed(2)} / (${params.tubeCount} · π · ${params.tubeOD}) &nbsp;|&nbsp; Kos ≈ RM 1,200/m²</div>
           <div class="md:col-span-3 md:text-right font-mono font-bold text-indigo-700">${res.isInvalid ? 'N/A' : `${res.tubeLength.toFixed(2)} m (RM ${Math.round(res.costRM).toLocaleString('ms-MY')})`}</div>
         </div>
+        <div class="p-3.5 grid grid-cols-1 md:grid-cols-12 gap-2 items-center bg-orange-50/40">
+          <div class="md:col-span-3 font-bold text-orange-900">Langkah 6: Kerugian Pam Sisi Tiub</div>
+          <div class="md:col-span-6 font-mono text-slate-600">${res.tubePump.sideLabel}: V = ${res.tubePump.velocity.toFixed(2)} m/s, Re = ${Math.round(res.tubePump.Re).toLocaleString('ms-MY')} (${res.tubePump.regime}), f = ${res.tubePump.fFactor.toFixed(4)} | η<sub>pam</sub>=70%</div>
+          <div class="md:col-span-3 md:text-right font-mono font-bold text-orange-700">${res.isInvalid ? 'N/A' : `ΔP=${res.tubePump.dP_kPa.toFixed(1)} kPa | ${res.tubePump.powerW >= 1000 ? (res.tubePump.powerW / 1000).toFixed(2) + ' kW' : Math.round(res.tubePump.powerW) + ' W'}`}</div>
+        </div>
       </div>
     </div>
   `;
@@ -464,6 +473,12 @@ function update() {
   els.mLength.textContent = res.isInvalid ? 'N/A' : `${res.tubeLength.toFixed(2)} m`;
   els.mMassFlow.textContent = `${res.effMh.toFixed(2)} | ${res.effMc.toFixed(2)} kg/s`;
   els.mQOut.textContent = `${res.effQ.toFixed(1)} kW`;
+  const pwrTxt = res.tubePump.powerW >= 1000 ? `${(res.tubePump.powerW / 1000).toFixed(2)} kW` : `${Math.round(res.tubePump.powerW)} W`;
+  els.mPumpLoss.textContent = res.isInvalid ? 'N/A' : `${res.tubePump.dP_kPa.toFixed(1)} kPa | ${pwrTxt}`;
+  els.mPumpLoss.className = res.tubePump.isHighDP ? 'font-bold text-rose-400' : 'font-bold text-orange-300';
+  els.valTubeV.textContent = res.isInvalid ? '-' : `${res.tubePump.velocity.toFixed(2)} m/s`;
+  els.valTubeDP.textContent = res.isInvalid ? '-' : `${res.tubePump.dP_kPa.toFixed(1)} kPa`;
+  els.valTubeW.textContent = res.isInvalid ? '-' : pwrTxt;
   els.mCost.textContent = res.isInvalid ? 'N/A' : `RM ${Math.round(res.costRM).toLocaleString('ms-MY')}`;
 
   // Lencana Status & Diagnosis

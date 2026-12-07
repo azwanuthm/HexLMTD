@@ -1,10 +1,10 @@
 // Enjin Fizik Penukar Haba (v8): LMTD, Faktor F Automatik, Aliran Silang, Perubahan Fasa (Cr=0), Aliran Jisim (ṁ, c_p) & ε-NTU
 
 export const FLUID_PROPS = {
-  water:  { name: 'Air',          cp: 4.18  }, // kJ/kg·K
-  oil:    { name: 'Minyak Enjin', cp: 2.13  },
-  glycol: { name: 'Coolant',      cp: 3.50  },
-  air:    { name: 'Udara',        cp: 1.005 }
+  water:  { name: 'Air',          cp: 4.18,  rho: 990,  mu: 0.00055 }, // kJ/kg·K, kg/m³, Pa·s (~50°C)
+  oil:    { name: 'Minyak Enjin', cp: 2.13,  rho: 860,  mu: 0.032   }, // (~80°C)
+  glycol: { name: 'Coolant',      cp: 3.50,  rho: 1040, mu: 0.0018  }, // (50/50)
+  air:    { name: 'Udara',        cp: 1.005, rho: 1.15, mu: 0.000019 }
 };
 
 const H_FG_STEAM = 2257; // kJ/kg (haba pendam pengewapan/kondensasi air pada 100°C)
@@ -235,6 +235,37 @@ export function calculateHeatExchanger(params) {
   const tubeLength = totalPerim > 0 ? area / totalPerim : 0;
   const costRM = area * 1200;
 
+  // Anggaran Kerugian Pam Sisi Tiub (Tube-Side Pumping Loss — Darcy-Weisbach, η_pam = 70%)
+  const isColdInTube = meta.isShell || meta.phase === 'condenser';
+  const tubeFluidObj = isColdInTube ? fCold : fHot;
+  const tubeMdot = isColdInTube ? effMc : effMh;
+  const nPasses = meta.isShell ? 2 : 1;
+  const nPerPass = Math.max(1, tubeCount / nPasses);
+  const Di = tubeOD * 0.85; // Penghampiran dinding tiub standard (~15% ketebalan)
+  const A_flow = nPerPass * (Math.PI * Di * Di) / 4;
+  const velocity = (!isInvalid && A_flow > 0) ? tubeMdot / (tubeFluidObj.rho * A_flow) : 0;
+  const Re = velocity > 0 ? (tubeFluidObj.rho * velocity * Di) / tubeFluidObj.mu : 0;
+  const regime = Re < 2300 ? 'Laminar' : 'Gelora';
+  let fFactor = 0;
+  if (Re > 0) {
+    fFactor = Re < 2300
+      ? 64 / Math.max(1, Re)
+      : Math.pow(0.790 * Math.log(Math.max(2300, Re)) - 1.64, -2); // Korelasi Petukhov
+  }
+  const L_path = tubeLength * nPasses;
+  const K_minor = meta.isShell ? 4.0 : 1.5; // Kerugian masuk/keluar & pusingan-U
+  const dP_Pa = (!isInvalid && Di > 0) ? (fFactor * (L_path / Di) + K_minor) * 0.5 * tubeFluidObj.rho * velocity * velocity : 0;
+  const dP_kPa = dP_Pa / 1000;
+  const etaPump = 0.70;
+  const powerW = (!isInvalid && tubeFluidObj.rho > 0) ? (tubeMdot * dP_Pa) / (tubeFluidObj.rho * etaPump) : 0;
+  const tubePump = {
+    sideLabel: isColdInTube ? 'Sejuk (Tiub)' : 'Panas (Tiub)',
+    fluidName: tubeFluidObj.name,
+    Di_mm: Di * 1000,
+    nPasses, velocity, Re, regime, fFactor, dP_kPa, powerW,
+    isHighDP: dP_kPa > 70 || velocity > 3.0
+  };
+
   const avgFluxLMTD = isInvalid ? 0 : (U * lmtdEff) / 1000;
   const avgFluxAMTD = isInvalid ? 0 : (U * amtd * F) / 1000;
 
@@ -305,7 +336,7 @@ export function calculateHeatExchanger(params) {
     cp_h, cp_c, hotFluidName, coldFluidName, effMh, effMc,
     dT1, dT2, lmtd, lmtdEff, amtd, amtdError,
     P, R, F, isInvalid, isInvalidF, isUnstableF, isSpecial: lmtdRes.isSpecial,
-    area, tubeLength, costRM, avgFluxLMTD, avgFluxAMTD,
+    area, tubeLength, costRM, tubePump, avgFluxLMTD, avgFluxAMTD,
     epsilon, NTU, Cr, Cmin, Cmax, statusBadge, diagnosis
   };
 }
