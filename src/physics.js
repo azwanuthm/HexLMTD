@@ -115,11 +115,10 @@ export function calculateHeatExchanger(params) {
     // Mod Reka Bentuk: kira kapasiti haba tersirat Ch & Cc
     const dTh = Math.max(0.1, Th_in - Th_out);
     const dTc = Math.max(0.1, Tc_out - Tc_in);
-    Ch_eff_calc: {
-      Cmin = Math.min(effQ / dTh, effQ / dTc);
-      Cmax = Math.max(effQ / dTh, effQ / dTc);
-      Cr = Cmin / Math.max(0.001, Cmax);
-    }
+    Cmin = Math.min(effQ / dTh, effQ / dTc);
+    Cmax = Math.max(effQ / dTh, effQ / dTc);
+    Cr = Cmin / Math.max(0.001, Cmax);
+    epsilon = (Th_in - Tc_in) > 0.1 ? effQ / (Cmin * (Th_in - Tc_in)) : 0;
   }
 
   const effCh = mode === 'rating' ? Ch : effQ / Math.max(0.1, Th_in - Th_out);

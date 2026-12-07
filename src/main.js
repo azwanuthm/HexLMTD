@@ -1,6 +1,7 @@
 import { calculateHeatExchanger, CONFIG_META } from './physics.js';
 import { HexLMTDSim } from './simulation.js';
 import { renderHexCharts } from './charts.js';
+import { generateHexReportHTML } from './reportExporter.js';
 
 const PRESETS = {
   oil_cooler:   { mode: 'design', config: 'shell_1_2',       Th_in: 110, Th_out: 65,  Tc_in: 25, Tc_out: 45,  U: 350,  Q: 85,  A_rating: 8.5,  Ch: 2.5, Cc: 3.0 },
@@ -64,6 +65,7 @@ const els = {
   chart2Meta: document.getElementById('chart2Meta'),
   btnPause: document.getElementById('btnPause'),
   btnQuiz: document.getElementById('btnQuiz'),
+  btnExportReport: document.getElementById('btnExportReport'),
   btnRevealQuick: document.getElementById('btnRevealQuick'),
   calcContent: document.getElementById('calcContent'),
   compareContent: document.getElementById('compareContent')
@@ -74,6 +76,8 @@ let activeTab = 'sim';
 let appMode = 'design';
 let isPaused = false;
 let quizMode = false;
+let lastParams = null;
+let lastRes = null;
 
 const sim = new HexLMTDSim(document.getElementById('simCanvas'));
 
@@ -276,7 +280,7 @@ function renderCompareTab(params, activeRes) {
     {
       key: 'amtd_error',
       title: 'Anggaran Salah: Guna AMTD',
-      lmtdEff: cf.amtd, area: areaAMTD, len: areaAMTD / (params.tubeCount * Math.PI * params.tubeOD), cost: costAMTD, invalid: cf.isInvalid,
+      lmtdEff: cf.amtd, area: areaAMTD, len: areaAMTD / (1 * Math.PI * params.tubeOD), cost: costAMTD, invalid: cf.isInvalid,
       badge: `Ralat +${cf.amtdError.toFixed(1)}%`,
       color: 'bg-rose-500',
       note: 'AMTD terlebih anggar daya pemandu → saiz A terkurang anggap (under-sized), peralatan gagal di tapak loji!'
@@ -356,6 +360,8 @@ function update() {
   };
 
   const res = calculateHeatExchanger(params);
+  lastParams = params;
+  lastRes = res;
 
   // Kemas kini label slider
   els.valThIn.textContent = `${params.Th_in}°C`;
@@ -481,6 +487,21 @@ els.btnPause.addEventListener('click', () => {
     ? 'text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1.5 rounded-lg hover:bg-emerald-200 transition'
     : 'text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1.5 rounded-lg hover:bg-amber-200 transition';
   update();
+});
+
+els.btnExportReport.addEventListener('click', () => {
+  if (!lastParams || !lastRes) return;
+  const htmlStr = generateHexReportHTML(lastParams, lastRes);
+  const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const tag = lastRes.meta.short.replace(/[^a-zA-Z0-9_-]/g, '_');
+  a.href = url;
+  a.download = `Laporan_HexLMTD_${tag}_${Math.round(lastRes.effQ)}kW.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 document.getElementById('btnFullscreen').addEventListener('click', () => {

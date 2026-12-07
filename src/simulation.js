@@ -241,7 +241,7 @@ export class HexLMTDSim {
   // =========================================================================
   drawShellAndTube(W, H, b, params, results, options) {
     const { ctx } = this;
-    const shellH = Math.min(185, H * 0.42);
+    const shellH = Math.min(168, H * 0.37);
     const shellTop = b.midY - shellH / 2;
     const shellBot = b.midY + shellH / 2;
     const headW = 28;
@@ -359,10 +359,10 @@ export class HexLMTDSim {
 
     // 7. Label Nozel & Penunjuk Pass
     ctx.font = 'bold 9.5px ui-monospace, monospace';
-    this.drawPill(b.x1 + 36, shellTop - 30, `Shell Masuk: ${params.Th_in}°C`, '#dc2626', '#fef2f2');
-    this.drawPill(b.x2 - 36, shellBot + 32, `Shell Keluar: ${results.Th_out.toFixed(1)}°C`, '#dc2626', '#fef2f2');
-    this.drawPill(b.x1 - 4, shellBot + 32, `Tiub Masuk (Pass 1): ${params.Tc_in}°C →`, '#0284c7', '#f0f9ff');
-    this.drawPill(b.x1 - 4, shellTop - 30, `← Tiub Keluar (Pass 2): ${results.Tc_out.toFixed(1)}°C`, '#0284c7', '#f0f9ff');
+    this.drawPill(b.x1 + 42, shellTop - 28, `Shell Masuk: ${params.Th_in}°C`, '#dc2626', '#fef2f2');
+    this.drawPill(b.x2 - 22, shellBot + 30, `Shell Keluar: ${results.Th_out.toFixed(1)}°C`, '#dc2626', '#fef2f2');
+    this.drawPill(b.x1 + 60, shellBot + 30, `Tiub Masuk (Pass 1): ${params.Tc_in}°C →`, '#0284c7', '#f0f9ff');
+    this.drawPill(b.x1 + 195, shellTop - 28, `← Tiub Keluar (Pass 2): ${results.Tc_out.toFixed(1)}°C`, '#0284c7', '#f0f9ff');
 
     ctx.fillStyle = '#4f46e5'; ctx.font = 'bold 9.5px Inter, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(`1-SHELL (${params.tubeCount} TIUB-U • 2 PASS)`, (b.x1 + b.x2) / 2, shellBot + 14);
@@ -417,7 +417,7 @@ export class HexLMTDSim {
 
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 9.5px Inter, sans-serif';
-    ctx.fillText(`PROB TERMA PADA x/L = ${Math.round(xi * 100)}%`, bx + 9, by + 6);
+    ctx.fillText(`PROB TERMA x/L = ${Math.round(xi * 100)}%${results.meta.isShell ? ' (Setara 1D)' : ''}`, bx + 9, by + 6);
     ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10.5px ui-monospace, monospace';
     ctx.fillText(`Th=${prof.Th.toFixed(1)}°C | Tc=${prof.Tc.toFixed(1)}°C`, bx + 9, by + 21);
     ctx.fillStyle = '#fbbf24';
@@ -461,7 +461,7 @@ export class HexLMTDSim {
     const m2 = quizMode ? 'ΔT₂ = ??? | F = ???' : `ΔT₂ = ${res.dT2.toFixed(1)}°C | F = ${res.F.toFixed(2)}`;
 
     this.drawCard(
-      W * 0.62, H * 0.12, b.x1 + 14, b.midY,
+      W * 0.68, H * 0.09, b.x1 + 14, b.midY,
       res.meta.isShell ? '1-SHELL, 2-TUBE PASS (FAKTOR F)' : (res.meta.isParallel ? 'TIUB BERGANDA SELARI' : 'TIUB BERGANDA BERLAWANAN'),
       m1,
       res.isInvalid ? 'Semak pelanggaran suhu / asimptot' : `LMTD Berkesan = ${quizMode ? '???' : res.lmtdEff.toFixed(1) + '°C'}`,
@@ -469,7 +469,7 @@ export class HexLMTDSim {
     );
 
     this.drawCard(
-      W * 0.62, H * 0.90, b.x2 - 14, b.midY,
+      W * 0.28, H * 0.91, b.x2 - 14, b.midY,
       'SAIZ FIZIKAL & HUJUNG 2',
       m2,
       res.isInvalid ? 'Tiada penyelesaian fizikal sah' : `A = ${quizMode ? '???' : res.area.toFixed(2) + ' m²'} | L = ${quizMode ? '???' : res.tubeLength.toFixed(2) + ' m'}`,

@@ -72,6 +72,22 @@ function drawTempProfileChart(canvas, params, res) {
   ctx.fillText(`${Math.round(cLeftVal)}°`, padL + 3, ptsC[0].y + 10);
   ctx.fillText(`${Math.round(cRightVal)}°`, W - padR - 22, ptsC[ptsC.length - 1].y + 10);
 
+  // Amaran jelas terus pada Graf 1 apabila had asimptot F atau Temperature Cross berlaku
+  if (res.isInvalid) {
+    ctx.fillStyle = 'rgba(254, 242, 242, 0.90)';
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(padL + 14, padT + plotH * 0.34, plotW - 28, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = 'bold 9.5px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(res.isInvalidF ? '⚠ ASIMPTOT F: Tidak Sah untuk 1-Shell Pass' : '⚠ PELANGGARAN: Temperature Cross (ΔT ≤ 0)', padL + plotW / 2, padT + plotH * 0.34 + 16);
+    ctx.textAlign = 'left';
+  }
+
   // Label paksi
   ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
   ctx.fillText(`${Math.round(maxT)}°`, 4, padT + 4);
