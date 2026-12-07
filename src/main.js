@@ -4,14 +4,14 @@ import { renderHexCharts } from './charts.js';
 import { generateHexReportHTML } from './reportExporter.js';
 
 const PRESETS = {
-  oil_cooler:   { mode: 'design', config: 'shell_1_2',       Th_in: 110, Th_out: 65,  Tc_in: 25, Tc_out: 45,  U: 350,  Q: 85,  A_rating: 8.5,  Ch: 2.5, Cc: 3.0 },
+  oil_cooler:   { mode: 'design', config: 'shell_1_2',       Th_in: 110, Th_out: 65,  Tc_in: 25, Tc_out: 45,  U: 350,  Q: 85,  A_rating: 8.5,  Ch: 2.5, Cc: 3.0, nt: 32 },
   boiler_feed:  { mode: 'design', config: 'double_counter',  Th_in: 210, Th_out: 140, Tc_in: 35, Tc_out: 115, U: 1200, Q: 350, A_rating: 10.0, Ch: 5.0, Cc: 4.4 },
-  hvac_chiller: { mode: 'design', config: 'shell_1_2',       Th_in: 75,  Th_out: 45,  Tc_in: 12, Tc_out: 28,  U: 850,  Q: 45,  A_rating: 4.0,  Ch: 1.5, Cc: 2.8 },
+  hvac_chiller: { mode: 'design', config: 'shell_1_2',       Th_in: 75,  Th_out: 45,  Tc_in: 12, Tc_out: 28,  U: 850,  Q: 45,  A_rating: 4.0,  Ch: 1.5, Cc: 2.8, nt: 32 },
   temp_cross:   { mode: 'design', config: 'double_parallel', Th_in: 130, Th_out: 60,  Tc_in: 20, Tc_out: 75,  U: 600,  Q: 90,  A_rating: 8.0,  Ch: 2.0, Cc: 2.0 },
   equal_dt:     { mode: 'design', config: 'double_counter',  Th_in: 150, Th_out: 90,  Tc_in: 30, Tc_out: 90,  U: 500,  Q: 100, A_rating: 6.0,  Ch: 1.7, Cc: 1.7 },
   rating_demo:     { mode: 'rating', config: 'double_counter',    Th_in: 160, Th_out: 90,  Tc_in: 25, Tc_out: 70,  U: 650,  Q: 120, A_rating: 12.0, Ch: 2.5, Cc: 3.2 },
-  condenser_steam: { mode: 'design', config: 'condenser',         Th_in: 100, Th_out: 100, Tc_in: 25, Tc_out: 65,  U: 1800, Q: 250, A_rating: 6.0,  Ch: 9.9, Cc: 6.2 },
-  radiator_cross:  { mode: 'design', config: 'crossflow_unmixed', Th_in: 95,  Th_out: 75,  Tc_in: 30, Tc_out: 55,  U: 160,  Q: 40,  A_rating: 8.0,  Ch: 2.0, Cc: 1.6 }
+  condenser_steam: { mode: 'design', config: 'condenser',         Th_in: 100, Th_out: 100, Tc_in: 25, Tc_out: 65,  U: 1800, Q: 250, A_rating: 6.0,  Ch: 9.9, Cc: 6.2, nt: 32 },
+  radiator_cross:  { mode: 'design', config: 'crossflow_unmixed', Th_in: 95,  Th_out: 75,  Tc_in: 30, Tc_out: 55,  U: 160,  Q: 40,  A_rating: 8.0,  Ch: 2.0, Cc: 1.6, nt: 64 }
 };
 
 const els = {
@@ -191,8 +191,8 @@ function renderCalculationTab(params, res) {
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">1. Andaian Fizikal (Çengel / Incropera Bab 11)</h3>
         <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
           <li><strong>Mantap &amp; Adiabatik:</strong> Tiada kehilangan haba luaran, ΔKE/ΔPE &amp; konduksi paksi diabaikan.</li>
-          <li><strong>Sifat Malar &amp; Satu Fasa:</strong> U = ${params.U} W/m²·K dan c<sub>p</sub> malar; tiada perubahan fasa atau pengiraan ΔP/D<sub>s</sub>.</li>
-          <li><strong>Dinding Nipis:</strong> A = N<sub>t</sub>·π·OD·L (N<sub>t</sub> = ${params.tubeCount}). <em>Lihat Laporan (.html) untuk senarai penuh.</em></li>
+          <li><strong>${res.meta.phase ? 'Perubahan Fasa (Cr = 0)' : (res.meta.isCross ? 'Aliran Silang (Both Unmixed)' : 'Sifat Malar &amp; Satu Fasa')}:</strong> U = ${params.U} W/m²·K${els.useFoulingCalc.checked ? ` (dari h<sub>i</sub>=${els.sliderHi.value}, h<sub>o</sub>=${els.sliderHo.value}, R<sub>f</sub>=${els.sliderRf.value}×10⁻⁴)` : ''}; ${res.meta.phase ? 'suhu aliran berubah fasa malar (F = 1.00)' : (res.meta.isCross ? 'kedua-dua aliran tak bercampur, F disongsangkan daripada ε-NTU' : 'c<sub>p</sub> malar tanpa pengiraan ΔP/D<sub>s</sub>')}.</li>
+          <li><strong>Geometri Tiub:</strong> A = N<sub>t</sub>·π·OD·L (N<sub>t</sub> = ${params.tubeCount}, OD = ${(params.tubeOD*1000).toFixed(1)} mm). <em>Lihat Laporan (.html) untuk senarai penuh.</em></li>
         </ul>
       </div>
 
@@ -259,13 +259,11 @@ function renderCalculationTab(params, res) {
 }
 
 function renderCompareTab(params, activeRes) {
+  const ntMulti = Number(els.tubeCount.value);
   const cf = calculateHeatExchanger({ ...params, mode: 'design', config: 'double_counter', tubeCount: 1, Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
+  const cr = calculateHeatExchanger({ ...params, mode: 'design', config: 'crossflow_unmixed', tubeCount: ntMulti, Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
+  const sh = calculateHeatExchanger({ ...params, mode: 'design', config: 'shell_1_2', tubeCount: ntMulti, Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
   const pf = calculateHeatExchanger({ ...params, mode: 'design', config: 'double_parallel', tubeCount: 1, Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
-  const sh = calculateHeatExchanger({ ...params, mode: 'design', config: 'shell_1_2', tubeCount: Number(els.tubeCount.value), Th_out: activeRes.Th_out, Tc_out: activeRes.Tc_out, Q: activeRes.effQ });
-
-  // Anggaran tersilap guna AMTD pada aliran berlawanan
-  const areaAMTD = (!cf.isInvalid && cf.amtd > 0) ? (activeRes.effQ * 1000) / (params.U * cf.amtd) : 0;
-  const costAMTD = areaAMTD * 1200;
 
   const cards = [
     {
@@ -277,12 +275,20 @@ function renderCompareTab(params, activeRes) {
       note: 'Daya pemandu terma paling sekata; menghasilkan luas permukaan A dan kos bahan terendah.'
     },
     {
+      key: 'crossflow_unmixed',
+      title: `Aliran Silang 90° (F=${cr.F.toFixed(2)})`,
+      lmtdEff: cr.lmtdEff, area: cr.area, len: cr.tubeLength, cost: cr.costRM, invalid: cr.isInvalid,
+      badge: cr.isInvalid ? 'Asimptot F!' : (cr.isUnstableF ? 'F < 0.75 (Amaran)' : 'Radiator / Sirip'),
+      color: cr.isUnstableF ? 'bg-amber-500' : 'bg-teal-500',
+      note: cr.isInvalid ? 'Julat suhu melampaui had aliran silang satu laluan.' : `Memerlukan ${cf.area > 0 ? (((cr.area - cf.area) / cf.area) * 100).toFixed(0) : 0}% lebih luas berbanding aliran berlawanan tulen (${ntMulti} tiub).`
+    },
+    {
       key: 'shell_1_2',
       title: `1-Shell, 2n-Tube Pass (F=${sh.F.toFixed(2)})`,
       lmtdEff: sh.lmtdEff, area: sh.area, len: sh.tubeLength, cost: sh.costRM, invalid: sh.isInvalid,
       badge: sh.isInvalid ? 'Asimptot F!' : (sh.isUnstableF ? 'F < 0.75 (Amaran)' : 'Standard Industri'),
       color: sh.isUnstableF ? 'bg-amber-500' : 'bg-indigo-500',
-      note: sh.isInvalid ? 'Tidak dapat dicapai dengan 1 shell pass — perlukan 2+ shell pass.' : `Memerlukan ${cf.area > 0 ? (((sh.area - cf.area) / cf.area) * 100).toFixed(0) : 0}% lebih luas berbanding aliran berlawanan tulen.`
+      note: sh.isInvalid ? 'Tidak dapat dicapai dengan 1 shell pass — perlukan 2+ shell pass.' : `Memerlukan ${cf.area > 0 ? (((sh.area - cf.area) / cf.area) * 100).toFixed(0) : 0}% lebih luas berbanding aliran berlawanan tulen (${ntMulti} tiub).`
     },
     {
       key: 'double_parallel',
@@ -291,14 +297,6 @@ function renderCompareTab(params, activeRes) {
       badge: pf.isInvalid ? 'Temp. Cross Gagal!' : 'Kurang Cekap',
       color: 'bg-sky-500',
       note: pf.isInvalid ? 'Melanggar Hukum Termodinamik Kedua (Tc,out ≥ Th,out).' : `Memerlukan ${cf.area > 0 ? (((pf.area - cf.area) / cf.area) * 100).toFixed(0) : 0}% lebih luas berbanding aliran berlawanan.`
-    },
-    {
-      key: 'amtd_error',
-      title: 'Anggaran Salah: Guna AMTD',
-      lmtdEff: cf.amtd, area: areaAMTD, len: areaAMTD / (1 * Math.PI * params.tubeOD), cost: costAMTD, invalid: cf.isInvalid,
-      badge: `Ralat +${cf.amtdError.toFixed(1)}%`,
-      color: 'bg-rose-500',
-      note: 'AMTD terlebih anggar daya pemandu → saiz A terkurang anggap (under-sized), peralatan gagal di tapak loji!'
     }
   ];
 
@@ -395,7 +393,7 @@ function update() {
     Ch: Number(els.sliderCh.value),
     Cc: Number(els.sliderCc.value),
     tubeOD: Number(els.tubeOD.value),
-    tubeCount: els.configSelect.value === 'shell_1_2' ? Number(els.tubeCount.value) : 1
+    tubeCount: (els.configSelect.value === 'double_counter' || els.configSelect.value === 'double_parallel') ? 1 : Number(els.tubeCount.value)
   };
 
   const res = calculateHeatExchanger(params);
@@ -448,9 +446,9 @@ function update() {
 
   syncPresetButtons();
   syncModeButtons();
-  const isShellCfg = els.configSelect.value === 'shell_1_2';
-  els.tubeCount.classList.toggle('hidden', !isShellCfg);
-  els.tubeCountLocked.classList.toggle('hidden', isShellCfg);
+  const isDoublePipeCfg = els.configSelect.value === 'double_counter' || els.configSelect.value === 'double_parallel';
+  els.tubeCount.classList.toggle('hidden', isDoublePipeCfg);
+  els.tubeCountLocked.classList.toggle('hidden', !isDoublePipeCfg);
   syncQuizUI();
 
   if (activeTab === 'sim') {
@@ -504,6 +502,7 @@ document.querySelectorAll('.preset-btn').forEach(btn => {
     els.sliderARating.value = p.A_rating;
     els.sliderCh.value = p.Ch;
     els.sliderCc.value = p.Cc;
+    if (p.nt) els.tubeCount.value = String(p.nt);
     update();
   });
 });

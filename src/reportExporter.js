@@ -25,8 +25,36 @@ function buildSchematicSVG(params, res) {
     </svg>`;
   }
 
+  if (res.meta.isCross) {
+    return `<svg viewBox="0 0 820 195" width="100%" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
+      <text x="410" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Skematik Aliran Silang 90° — Both Unmixed (${params.tubeCount} Tiub Bersirip, OD ${(params.tubeOD*1000).toFixed(1)}mm | F = ${res.isInvalidF ? 'ASIMPTOT' : res.F.toFixed(3)})</text>
+      <rect x="130" y="42" width="560" height="108" fill="#e0f2fe" fill-opacity="0.5" stroke="#475569" stroke-width="2"/>
+      <line x1="200" y1="42" x2="200" y2="150" stroke="#94a3b8" stroke-dasharray="3,2"/>
+      <line x1="270" y1="42" x2="270" y2="150" stroke="#94a3b8" stroke-dasharray="3,2"/>
+      <line x1="340" y1="42" x2="340" y2="150" stroke="#94a3b8" stroke-dasharray="3,2"/>
+      <line x1="410" y1="42" x2="410" y2="150" stroke="#94a3b8" stroke-dasharray="3,2"/>
+      <line x1="480" y1="42" x2="480" y2="150" stroke="#94a3b8" stroke-dasharray="3,2"/>
+      <line x1="550" y1="42" x2="550" y2="150" stroke="#94a3b8" stroke-dasharray="3,2"/>
+      <line x1="620" y1="42" x2="620" y2="150" stroke="#94a3b8" stroke-dasharray="3,2"/>
+      <rect x="112" y="54" width="596" height="14" fill="#fca5a5" stroke="#dc2626" stroke-width="1.4"/>
+      <rect x="112" y="79" width="596" height="14" fill="#fca5a5" stroke="#dc2626" stroke-width="1.4"/>
+      <rect x="112" y="104" width="596" height="14" fill="#fca5a5" stroke="#dc2626" stroke-width="1.4"/>
+      <rect x="112" y="129" width="596" height="14" fill="#fca5a5" stroke="#dc2626" stroke-width="1.4"/>
+      <text x="112" y="36" font-size="10" font-weight="700" fill="#dc2626">Tiub Panas Masuk: ${params.Th_in}°C →</text>
+      <text x="708" y="36" text-anchor="end" font-size="10" font-weight="700" fill="#dc2626">→ Keluar: ${res.Th_out.toFixed(1)}°C</text>
+      <text x="410" y="170" text-anchor="middle" font-size="10" font-weight="700" fill="#0284c7">↑ ↑ Udara Sejuk Melintang (90°): Masuk ${params.Tc_in}°C → Keluar ${res.Tc_out.toFixed(1)}°C ↑ ↑</text>
+      <text x="410" y="185" text-anchor="middle" font-size="9.5" fill="#475569">Sirip menegak menghalang percampuran sisi (Both Fluids Unmixed)</text>
+    </svg>`;
+  }
+
+  const dpTitle = res.meta.phase === 'condenser'
+    ? `Skematik Kondenser Stim (T_h Malar = ${params.Th_in}°C, Cr = 0, N_t = ${params.tubeCount}, F = 1.00)`
+    : (res.meta.phase === 'boiler'
+      ? `Skematik Pendidih / Boiler (T_c Malar = ${params.Tc_in}°C, Cr = 0, N_t = ${params.tubeCount}, F = 1.00)`
+      : `Skematik Tiub Berganda Konsentrik — ${isPar ? 'Aliran Selari (Parallel-Flow)' : 'Aliran Berlawanan (Counter-Flow)'} (N_t = 1, F = 1.00)`);
+
   return `<svg viewBox="0 0 820 185" width="100%" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
-    <text x="410" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Skematik Tiub Berganda Konsentrik — ${isPar ? 'Aliran Selari (Parallel-Flow)' : 'Aliran Berlawanan (Counter-Flow)'} (N_t = 1, F = 1.00)</text>
+    <text x="410" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">${dpTitle}</text>
     <rect x="110" y="42" width="600" height="100" fill="#e0f2fe" fill-opacity="0.65" stroke="#475569" stroke-width="2"/>
     <rect x="92" y="72" width="636" height="40" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
     <text x="410" y="96" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">PAIP DALAM (PANAS): ${params.Th_in}°C  → → →  ${res.Th_out.toFixed(1)}°C</text>
@@ -358,7 +386,7 @@ export function generateHexReportHTML(params, res) {
         <li><strong>Tertebat Sempurna (Adiabatik Luaran):</strong> Kehilangan haba ke persekitaran luar diabaikan (<em>Q̇<sub>loss</sub> = 0</em>), maka semua haba dilepaskan aliran panas diserap sepenuhnya oleh aliran sejuk (<em>Q̇ = C<sub>h</sub>ΔT<sub>h</sub> = C<sub>c</sub>ΔT<sub>c</sub></em>).</li>
         <li><strong>Tenaga Kinetik &amp; Keupayaan Diabaikan:</strong> Perubahan <em>ΔKE</em> dan <em>ΔPE</em> bendalir adalah terlalu kecil berbanding perubahan entalpi.</li>
         <li><strong>Konduksi Paksi Diabaikan:</strong> Pengaliran haba secara membujur di sepanjang dinding tiub dan di dalam bendalir diabaikan; haba hanya berpindah secara jejari merentasi dinding.</li>
-        <li><strong>Satu Fasa &amp; c<sub>p</sub> Malar:</strong> Tiada perubahan fasa (pendidihan/kondensasi) berlaku; muatan haba tentu <em>c<sub>p</sub></em> dianggap malar pada suhu purata aliran.</li>
+        <li><strong>Fasa &amp; c<sub>p</sub> Malar:</strong> Bagi konfigurasi satu fasa, <em>c<sub>p</sub></em> dianggap malar. Bagi mod <em>Kondenser</em> &amp; <em>Pendidih</em>, aliran berubah fasa dimodelkan secara isoterma sempurna (<em>C<sub>r</sub> = 0</em>, <em>F = 1.00</em>, <em>ε = 1 − exp(−NTU)</em>).</li>
       </ul>
     </div>
 
@@ -369,7 +397,7 @@ export function generateHexReportHTML(params, res) {
         <li><strong>Saiz Kerang (D<sub>s</sub>) &amp; Penurunan Tekanan (ΔP) Diabaikan:</strong> Diameter kerang, jarak sesekat (<em>baffle spacing</em>), halaju aliran luar tiub, dan kuasa pam (<em>ΔP</em>) tidak dimodelkan secara langsung — reka bentuk terperinci memerlukan kaedah <em>Kern</em> atau <em>Bell-Delaware</em>.</li>
         <li><strong>Faktor Kekotoran (Fouling, R<sub>f</sub>):</strong> Nilai <em>U</em> yang dimasukkan dianggap sudah mewakili keadaan operasi; di loji sebenar, enapan/kerak menurunkan <em>U</em> dan memerlukan margin keselamatan luas (+15%–25%).</li>
         <li><strong>Penghampiran Dinding Nipis:</strong> Luas permukaan dikira menggunakan diameter luar sahaja (<em>A = N<sub>t</sub>·π·OD·L</em>) tanpa mengasingkan <em>A<sub>i</sub></em>, <em>A<sub>o</sub></em>, dan rintangan dinding.</li>
-        <li><strong>Konfigurasi Laluan &amp; N<sub>t</sub>:</strong> Tiub Berganda dikunci pada <em>N<sub>t</sub> = 1</em> (<em>F = 1.00</em>). Mod <em>1-Shell, 2n-Tube Pass</em> menggunakan korelasi analitikal tepat <em>F(P, R)</em> dan <em>ε-NTU</em> bagi bilangan laluan tiub genap dengan had kestabilan <em>F ≥ 0.75</em>.</li>
+        <li><strong>Konfigurasi Laluan &amp; N<sub>t</sub>:</strong> Hanya Tiub Berganda dikunci pada <em>N<sub>t</sub> = 1</em>. Konfigurasi <em>1-Shell 2n-Tube</em>, <em>Aliran Silang (Both Unmixed)</em>, <em>Kondenser</em>, dan <em>Pendidih</em> menyokong berkas tiub berganda (16–128 tiub) dengan pengiraan <em>F(P, R)</em> automatik.</li>
       </ul>
     </div>
   </div>
@@ -377,7 +405,7 @@ export function generateHexReportHTML(params, res) {
   <div class="study-box" style="margin-top:10px;">
     <strong>6.3 Andaian Visualisasi, Prob Maya &amp; Anggaran Kos:</strong>
     <ul>
-      <li><strong>Model Profil Suhu 1D Setara:</strong> Lengkung <em>T<sub>h</sub>(x)</em>, <em>T<sub>c</sub>(x)</em>, dan bacaan Prob Maya menggunakan penyelesaian analitikal 1D <em>ΔT(x) = ΔT₁ (ΔT₂/ΔT₁)<sup>x/L</sup></em>. Bagi <em>1-Shell, 2-Tube Pass</em>, paparan ini ialah perwakilan <strong>setara 1D</strong> kerana secara fizikal bendalir tiub melalui dua laluan berasingan (<em>Pass 1</em> &amp; <em>Pass 2</em>).</li>
+      <li><strong>Model Profil Suhu 1D Setara:</strong> Lengkung <em>T<sub>h</sub>(x)</em>, <em>T<sub>c</sub>(x)</em>, dan bacaan Prob Maya menggunakan penyelesaian analitikal 1D <em>ΔT(x) = ΔT₁ (ΔT₂/ΔT₁)<sup>x/L</sup></em>. Bagi <em>1-Shell, 2-Tube Pass</em> dan <em>Aliran Silang (Radiator)</em>, paparan ini ialah perwakilan <strong>setara 1D</strong> kerana secara fizikal taburan suhu adalah berbilang laluan atau 2D.</li>
       <li><strong>Anggaran Kos Indikatif (RM 1,200/m²):</strong> Pengiraan kos dalam Ringgit Malaysia bertujuan memberi gambaran pedagogi tentang impak relatif saiz <em>A</em> terhadap kos bahan (bukan sebut harga industri sebenar yang bergantung kepada jenis aloi, tekanan reka bentuk ASME, dan kos pemasangan).</li>
     </ul>
   </div>

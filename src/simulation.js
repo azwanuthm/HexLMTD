@@ -219,6 +219,34 @@ export class HexLMTDSim {
       }
     }
 
+    // Petunjuk Visual Perubahan Fasa (Titisan Kondensasi / Buih Pendidihan)
+    if (results.meta.phase === 'condenser') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+      for (let i = 0; i < 14; i++) {
+        const dx = b.x1 + ((i + 0.5) / 14) * b.pipeW;
+        const dropOff = (Math.sin(this.time * 2 + i * 1.7) * 0.5 + 0.5) * 6;
+        ctx.beginPath();
+        ctx.arc(dx, b.midY + innerH / 2 - 4 - dropOff, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (results.meta.phase === 'boiler') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.65)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 16; i++) {
+        const bx = b.x1 + ((i + 0.4) / 16) * b.pipeW;
+        const rise = ((this.time * 12 + i * 19) % Math.max(12, annH - 8));
+        const by = (b.midY - innerH / 2 - wallT - 3) - rise;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.8, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Penunjuk Arah Besar di Luar Paip (Visual Cue Jelas: Selari vs Berlawanan)
     ctx.save();
     ctx.font = 'bold 10px ui-monospace, monospace';
@@ -438,11 +466,29 @@ export class HexLMTDSim {
       ctx.beginPath(); ctx.moveTo(px, py + 11); ctx.lineTo(px, py); ctx.stroke();
     }
 
-    // Label Masuk/Keluar
+    // Anak Panah Fluks Haba Tempatan q"(x) daripada Tiub Panas ke Aliran Udara Melintang
+    if (options.showFlux && !results.isInvalid) {
+      const maxDT = Math.max(10, results.dT1, results.dT2);
+      for (let i = 0; i < 6; i++) {
+        const xi = (i + 0.5) / 6;
+        const prof = evalProfileAt(xi, params.Th_in, results.Th_out, params.Tc_in, results.Tc_out, false, results.dT1, results.dT2);
+        const rel = Math.max(0.2, Math.min(1, prof.dT / maxDT));
+        const ax = b.x1 + xi * b.pipeW;
+        const len = 10 + rel * 12;
+        const col = `rgba(217, 119, 6, ${0.48 + rel * 0.52})`;
+        // Panah haba memancar ke arah udara (ke atas dari tiub tengah)
+        const tyMid = topY + (1.5 / nTubes) * boxH;
+        this.drawArrow(ax, tyMid - 8, ax, tyMid - 8 - len, 1.4 + rel * 1.4, col);
+      }
+    }
+
+    // Label Masuk/Keluar & Bilangan Tiub
     ctx.font = 'bold 9.5px ui-monospace, monospace';
     this.drawPill(b.x1 - 4, topY - 22, `Tiub Panas: ${params.Th_in}°C → ${results.Th_out.toFixed(1)}°C`, '#dc2626', '#fef2f2');
-    this.drawPill((b.x1 + b.x2) / 2, botY + 24, `↑ ↑ Udara Masuk: ${params.Tc_in}°C ↑ ↑`, '#0284c7', '#f0f9ff');
+    this.drawPill((b.x1 + b.x2) / 2, botY + 34, `↑ ↑ Udara Masuk: ${params.Tc_in}°C ↑ ↑`, '#0284c7', '#f0f9ff');
     this.drawPill((b.x1 + b.x2) / 2 + 120, topY - 22, `↑ Udara Keluar: ${results.Tc_out.toFixed(1)}°C`, '#0284c7', '#f0f9ff');
+    ctx.fillStyle = '#4f46e5'; ctx.font = 'bold 9.5px Inter, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`ALIRAN SILANG 90° (${params.tubeCount} TIUB BERSIRIP • BOTH UNMIXED)`, (b.x1 + b.x2) / 2, botY + 14);
     ctx.restore();
   }
 
@@ -494,7 +540,7 @@ export class HexLMTDSim {
 
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 9.5px Inter, sans-serif';
-    ctx.fillText(`PROB TERMA x/L = ${Math.round(xi * 100)}%${results.meta.isShell ? ' (Setara 1D)' : ''}`, bx + 9, by + 6);
+    ctx.fillText(`PROB TERMA x/L = ${Math.round(xi * 100)}%${(results.meta.isShell || results.meta.isCross) ? ' (Setara 1D)' : ''}`, bx + 9, by + 6);
     ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10.5px ui-monospace, monospace';
     ctx.fillText(`Th=${prof.Th.toFixed(1)}°C | Tc=${prof.Tc.toFixed(1)}°C`, bx + 9, by + 21);
     ctx.fillStyle = '#fbbf24';
