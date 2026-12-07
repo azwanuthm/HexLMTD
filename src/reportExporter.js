@@ -347,14 +347,63 @@ export function generateHexReportHTML(params, res) {
     </div>
   </div>
 
-  <h2>6. Andaian Fizikal &amp; Limitasi Model</h2>
-  <div class="study-box">
+  <h2 class="page-break">6. Senarai Lengkap Andaian Simulasi &amp; Limitasi Model</h2>
+  <p>Supaya pelajar mendapat gambaran menyeluruh dan tidak tersalah tafsir keputusan simulasi berbanding sistem loji sebenar, semua andaian yang dibina ke dalam enjin pengiraan dan visualisasi aplikasi ini disenaraikan di bawah (selaras dengan andaian piawai <strong>Çengel Bab 11</strong> &amp; <strong>Incropera Bab 11</strong>):</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4>6.1 Andaian Termodinamik &amp; Imbangan Tenaga</h4>
+      <ul>
+        <li><strong>Keadaan Mantap (Steady-State):</strong> Suhu dan kadar aliran bendalir tidak berubah terhadap masa (<em>∂T/∂t = 0</em>).</li>
+        <li><strong>Tertebat Sempurna (Adiabatik Luaran):</strong> Kehilangan haba ke persekitaran luar diabaikan (<em>Q̇<sub>loss</sub> = 0</em>), maka semua haba dilepaskan aliran panas diserap sepenuhnya oleh aliran sejuk (<em>Q̇ = C<sub>h</sub>ΔT<sub>h</sub> = C<sub>c</sub>ΔT<sub>c</sub></em>).</li>
+        <li><strong>Tenaga Kinetik &amp; Keupayaan Diabaikan:</strong> Perubahan <em>ΔKE</em> dan <em>ΔPE</em> bendalir adalah terlalu kecil berbanding perubahan entalpi.</li>
+        <li><strong>Konduksi Paksi Diabaikan:</strong> Pengaliran haba secara membujur di sepanjang dinding tiub dan di dalam bendalir diabaikan; haba hanya berpindah secara jejari merentasi dinding.</li>
+        <li><strong>Satu Fasa &amp; c<sub>p</sub> Malar:</strong> Tiada perubahan fasa (pendidihan/kondensasi) berlaku; muatan haba tentu <em>c<sub>p</sub></em> dianggap malar pada suhu purata aliran.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h4>6.2 Andaian Pekali U, Geometri &amp; Konfigurasi</h4>
+      <ul>
+        <li><strong>Pekali Haba Keseluruhan (U) Malar:</strong> Nilai <em>U = ${params.U} W/m²·K</em> ditetapkan seragam sepanjang keseluruhan panjang tiub (<em>x/L = 0 → 1</em>).</li>
+        <li><strong>Saiz Kerang (D<sub>s</sub>) &amp; Penurunan Tekanan (ΔP) Diabaikan:</strong> Diameter kerang, jarak sesekat (<em>baffle spacing</em>), halaju aliran luar tiub, dan kuasa pam (<em>ΔP</em>) tidak dimodelkan secara langsung — reka bentuk terperinci memerlukan kaedah <em>Kern</em> atau <em>Bell-Delaware</em>.</li>
+        <li><strong>Faktor Kekotoran (Fouling, R<sub>f</sub>):</strong> Nilai <em>U</em> yang dimasukkan dianggap sudah mewakili keadaan operasi; di loji sebenar, enapan/kerak menurunkan <em>U</em> dan memerlukan margin keselamatan luas (+15%–25%).</li>
+        <li><strong>Penghampiran Dinding Nipis:</strong> Luas permukaan dikira menggunakan diameter luar sahaja (<em>A = N<sub>t</sub>·π·OD·L</em>) tanpa mengasingkan <em>A<sub>i</sub></em>, <em>A<sub>o</sub></em>, dan rintangan dinding.</li>
+        <li><strong>Konfigurasi Laluan &amp; N<sub>t</sub>:</strong> Tiub Berganda dikunci pada <em>N<sub>t</sub> = 1</em> (<em>F = 1.00</em>). Mod <em>1-Shell, 2n-Tube Pass</em> menggunakan korelasi analitikal tepat <em>F(P, R)</em> dan <em>ε-NTU</em> bagi bilangan laluan tiub genap dengan had kestabilan <em>F ≥ 0.75</em>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="study-box" style="margin-top:10px;">
+    <strong>6.3 Andaian Visualisasi, Prob Maya &amp; Anggaran Kos:</strong>
     <ul>
-      <li><strong>Keadaan Mantap &amp; Adiabatik:</strong> Tiada kehilangan haba ke persekitaran luar; sifat bendalir (c<sub>p</sub>) dan pekali <em>U</em> dianggap malar sepanjang tiub.</li>
-      <li><strong>Faktor Kekotoran (Fouling Factor, R<sub>f</sub>):</strong> Di tapak loji sebenar, kerak/enapan dalam tiub menurunkan nilai <em>U</em> dari semasa ke semasa — jurutera biasanya menambah margin keselamatan 15%–25% pada luas A.</li>
-      <li><strong>Penurunan Tekanan (ΔP):</strong> Menambah bilangan tiub (N<sub>t</sub>) memendekkan tiub tetapi menurunkan halaju bendalir; pengiraan penuh memerlukan semakan ΔP pam.</li>
+      <li><strong>Model Profil Suhu 1D Setara:</strong> Lengkung <em>T<sub>h</sub>(x)</em>, <em>T<sub>c</sub>(x)</em>, dan bacaan Prob Maya menggunakan penyelesaian analitikal 1D <em>ΔT(x) = ΔT₁ (ΔT₂/ΔT₁)<sup>x/L</sup></em>. Bagi <em>1-Shell, 2-Tube Pass</em>, paparan ini ialah perwakilan <strong>setara 1D</strong> kerana secara fizikal bendalir tiub melalui dua laluan berasingan (<em>Pass 1</em> &amp; <em>Pass 2</em>).</li>
+      <li><strong>Anggaran Kos Indikatif (RM 1,200/m²):</strong> Pengiraan kos dalam Ringgit Malaysia bertujuan memberi gambaran pedagogi tentang impak relatif saiz <em>A</em> terhadap kos bahan (bukan sebut harga industri sebenar yang bergantung kepada jenis aloi, tekanan reka bentuk ASME, dan kos pemasangan).</li>
     </ul>
   </div>
+
+  <h2>7. Rujukan Utama Buku Teks (Piawai Kursus Sarjana Muda)</h2>
+  <table>
+    <tr><th style="width:30%">Buku Teks Rujukan Utama</th><th style="width:70%">Bahagian, Persamaan &amp; Carta yang Dirujuk dalam Simulasi Ini</th></tr>
+    <tr>
+      <td><strong>Çengel, Y. A., &amp; Ghajar, A. J.</strong><br/><em>Heat and Mass Transfer: Fundamentals and Applications</em> (McGraw-Hill, Edisi ke-6 / terkini)</td>
+      <td>
+        <strong>Bab 11 (Heat Exchangers):</strong><br/>
+        • Seksyen 11–3: Pekali Pemindahan Haba Keseluruhan (<em>U</em>) &amp; Faktor Kekotoran (<em>R<sub>f</sub></em>).<br/>
+        • Seksyen 11–4: Kaedah LMTD, Andaian Asas, &amp; Carta Faktor Pembetulan <em>F</em> (Rajah 11–18 untuk <em>1-Shell, 2n-Tube Pass</em>).<br/>
+        • Seksyen 11–5: Kaedah Keberkesanan–NTU (<em>ε-NTU</em>) &amp; Jadual 11–4 (Persamaan <em>ε</em> bagi Berlawanan, Selari, dan <em>1-Shell 2n-Tube</em>).
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Bergman, T. L., Lavine, A. S., Incropera, F. P., &amp; DeWitt, D. P.</strong><br/><em>Fundamentals of Heat and Mass Transfer</em> (John Wiley &amp; Sons, Edisi ke-8 / terkini)</td>
+      <td>
+        <strong>Bab 11 (Heat Exchangers):</strong><br/>
+        • Seksyen 11.3: Analisis Penukar Haba menggunakan LMTD, pembuktian profil eksponen <em>ΔT(x)</em>, dan had kes khas <em>ΔT₁ = ΔT₂</em>.<br/>
+        • Seksyen 11.3.4 / Seksyen 11S.1: Pengiraan analitikal Faktor Pembetulan <em>F(P, R)</em> dan had kestabilan reka bentuk <em>F ≥ 0.75</em>.<br/>
+        • Seksyen 11.4: Kaedah <em>ε-NTU</em> (Jadual 11.3 &amp; 11.4) bagi Mod Analisis Prestasi (<em>Rating Mode</em>).
+      </td>
+    </tr>
+  </table>
 
   <h2 style="margin-top:24px;">Lampiran Tambahan &amp; Rujukan Makmal (Klik untuk Buka)</h2>
 

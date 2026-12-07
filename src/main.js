@@ -173,11 +173,11 @@ function renderCalculationTab(params, res) {
   els.calcContent.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
       <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">1. Andaian Fizikal</h3>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">1. Andaian Fizikal (Çengel / Incropera Bab 11)</h3>
         <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4">
-          <li>Operasi dalam keadaan <strong>mantap (steady-state)</strong> dan penukar haba tertebat sepenuhnya dari persekitaran.</li>
-          <li>Pekali pemindahan haba keseluruhan <strong>U = ${params.U} W/m²·K</strong> dan muatan haba tentu (c<sub>p</sub>) dianggap malar.</li>
-          <li>Tiada perubahan fasa (kondensasi/pendidihan) di dalam julat suhu ini.</li>
+          <li><strong>Mantap &amp; Adiabatik:</strong> Tiada kehilangan haba luaran, ΔKE/ΔPE &amp; konduksi paksi diabaikan.</li>
+          <li><strong>Sifat Malar &amp; Satu Fasa:</strong> U = ${params.U} W/m²·K dan c<sub>p</sub> malar; tiada perubahan fasa atau pengiraan ΔP/D<sub>s</sub>.</li>
+          <li><strong>Dinding Nipis:</strong> A = N<sub>t</sub>·π·OD·L (N<sub>t</sub> = ${params.tubeCount}). <em>Lihat Laporan (.html) untuk senarai penuh.</em></li>
         </ul>
       </div>
 
