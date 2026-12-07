@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Studio Penukar Haba LMTD & ε-NTU — P&P Pemindahan Haba</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    input[type="range"] { accent-color: #2563eb; }
+    input[type="range"].hot-range { accent-color: #dc2626; }
+    input[type="range"].cold-range { accent-color: #0284c7; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+  <div class="max-w-[1440px] mx-auto p-3 md:p-4">
+    <!-- Bar Atas -->
+    <header class="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 mb-3 shadow-sm">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700 rounded">P&P Terma & Bendalir</span>
+          <h1 class="text-base md:text-lg font-bold text-slate-900">Studio Penukar Haba (LMTD, Faktor F &amp; ε-NTU)</h1>
+        </div>
+        <p class="text-xs text-slate-500">Visualisasi profil suhu analitikal, fluks haba tempatan, ralat AMTD, prob maya &amp; reka bentuk saiz tiub</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnQuiz" class="text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg hover:bg-amber-50 hover:border-amber-300 transition">
+          👁 Mod Uji Pemahaman
+        </button>
+        <button id="btnPause" class="text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1.5 rounded-lg hover:bg-amber-200 transition">
+          ⏸ Jeda
+        </button>
+        <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer bg-slate-100 px-2.5 py-1.5 rounded-lg">
+          <input type="checkbox" id="toggleCallouts" checked class="rounded text-blue-600" />
+          Kad Terapung
+        </label>
+        <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer bg-slate-100 px-2.5 py-1.5 rounded-lg">
+          <input type="checkbox" id="toggleFlux" checked class="rounded text-blue-600" />
+          Anak Panah Fluks
+        </label>
+        <button id="btnFullscreen" class="text-xs font-semibold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700 transition">
+          Skrin Penuh ↗
+        </button>
+      </div>
+    </header>
+
+    <!-- Bar Navigasi 4 Tab -->
+    <nav class="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-1.5 mb-3 shadow-sm">
+      <div class="flex flex-wrap gap-1.5" role="tablist">
+        <button data-tab="sim" class="tab-btn px-3.5 py-1.5 text-xs font-bold rounded-lg transition bg-blue-600 text-white shadow-xs">
+          1. Simulasi &amp; Visualisasi
+        </button>
+        <button data-tab="calc" class="tab-btn px-3.5 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:bg-slate-100">
+          2. Pengiraan Langkah demi Langkah
+        </button>
+        <button data-tab="compare" class="tab-btn px-3.5 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:bg-slate-100">
+          3. Bandingkan Aliran &amp; Kos (RM)
+        </button>
+        <button data-tab="notes" class="tab-btn px-3.5 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:bg-slate-100">
+          4. Nota Teori
+        </button>
+      </div>
+      <div id="activeContextPill" class="text-[11px] font-mono text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg"></div>
+    </nav>
+
+    <!-- TAB 1: SIMULASI & VISUALISASI (3-ZON) -->
+    <main id="tab-sim" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      
+      <!-- ZON KIRI: Pratetap, Mod, Konfigurasi & Parameter -->
+      <section class="lg:col-span-3 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-3">
+        <!-- Pratetap Kes Industri -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Pratetap Kes Industri</h2>
+            <span id="customBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Tersuai</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5" id="presetContainer">
+            <button data-preset="oil_cooler" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Penyejuk Minyak<span class="block text-[10px] opacity-80">1-2 Shell-Tube • 85kW</span>
+            </button>
+            <button data-preset="boiler_feed" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Air Suapan Dandang<span class="block text-[10px] opacity-80">Berlawanan • 350kW</span>
+            </button>
+            <button data-preset="hvac_chiller" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Penyejuk HVAC<span class="block text-[10px] opacity-80">1-2 Shell-Tube • 45kW</span>
+            </button>
+            <button data-preset="temp_cross" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Temperature Cross<span class="block text-[10px] opacity-80">Demo Selari Gagal</span>
+            </button>
+            <button data-preset="equal_dt" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Had ΔT₁ = ΔT₂<span class="block text-[10px] opacity-80">Garis Lurus Selari</span>
+            </button>
+            <button data-preset="rating_demo" class="preset-btn text-left text-xs p-2 rounded-lg border transition">
+              Analisis ε-NTU<span class="block text-[10px] opacity-80">Mod Rating • 12m²</span>
+            </button>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- Mod Pengajaran & Konfigurasi Aliran -->
+        <div class="space-y-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Mod &amp; Konfigurasi Aliran</h2>
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg">
+            <button data-mode="design" class="mode-btn py-1.5 text-xs font-bold rounded-md transition">Reka Bentuk (A)</button>
+            <button data-mode="rating" class="mode-btn py-1.5 text-xs font-semibold rounded-md transition">Analisis (ε-NTU)</button>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Susunan Penukar Haba (F Automatik)</label>
+            <select id="configSelect" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="double_counter">Tiub Berganda — Aliran Berlawanan (F = 1.00)</option>
+              <option value="double_parallel">Tiub Berganda — Aliran Selari (F = 1.00)</option>
+              <option value="shell_1_2">1-Shell, 2n-Tube Pass (F Dikira Automatik)</option>
+            </select>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- Parameter Suhu & Terma -->
+        <div class="space-y-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Parameter Suhu &amp; Beban</h2>
+          
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="font-medium text-rose-700">T<sub>h,in</sub></span>
+                <span id="valThIn" class="font-bold font-mono text-rose-600">150°C</span>
+              </div>
+              <input type="range" id="sliderThIn" min="60" max="250" value="150" step="1" class="w-full hot-range" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="font-medium text-rose-700">T<sub>h,out</sub></span>
+                <span id="valThOut" class="font-bold font-mono text-rose-600">90°C</span>
+              </div>
+              <input type="range" id="sliderThOut" min="35" max="220" value="90" step="1" class="w-full hot-range" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="font-medium text-sky-700">T<sub>c,in</sub></span>
+                <span id="valTcIn" class="font-bold font-mono text-sky-600">25°C</span>
+              </div>
+              <input type="range" id="sliderTcIn" min="5" max="80" value="25" step="1" class="w-full cold-range" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="font-medium text-sky-700">T<sub>c,out</sub></span>
+                <span id="valTcOut" class="font-bold font-mono text-sky-600">70°C</span>
+              </div>
+              <input type="range" id="sliderTcOut" min="15" max="180" value="70" step="1" class="w-full cold-range" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-0.5">
+              <span class="font-medium text-slate-700">Pekali Haba Keseluruhan (U)</span>
+              <span id="valU" class="font-bold font-mono text-amber-700">600 W/m²K</span>
+            </div>
+            <input type="range" id="sliderU" min="50" max="2500" value="600" step="10" class="w-full" />
+          </div>
+
+          <!-- Input Mod Reka Bentuk -->
+          <div id="designInputsBox">
+            <div class="flex justify-between text-xs mb-0.5">
+              <span class="font-medium text-slate-700">Beban Haba Sasaran (Q̇)</span>
+              <span id="valQ" class="font-bold font-mono text-indigo-700">120 kW</span>
+            </div>
+            <input type="range" id="sliderQ" min="5" max="500" value="120" step="5" class="w-full" />
+          </div>
+
+          <!-- Input Mod Analisis (Rating ε-NTU) -->
+          <div id="ratingInputsBox" class="hidden space-y-2 p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
+            <div>
+              <div class="flex justify-between text-[11px] mb-0.5">
+                <span class="font-semibold text-emerald-900">Luas Sedia Ada (A)</span>
+                <span id="valARating" class="font-bold font-mono text-emerald-700">8.5 m²</span>
+              </div>
+              <input type="range" id="sliderARating" min="0.5" max="60" value="8.5" step="0.5" class="w-full" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-medium text-rose-800">C<sub>h</sub> (kW/K)</span>
+                  <span id="valCh" class="font-bold font-mono text-rose-700">2.5</span>
+                </div>
+                <input type="range" id="sliderCh" min="0.5" max="10" value="2.5" step="0.1" class="w-full hot-range" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-medium text-sky-800">C<sub>c</sub> (kW/K)</span>
+                  <span id="valCc" class="font-bold font-mono text-sky-700">3.0</span>
+                </div>
+                <input type="range" id="sliderCc" min="0.5" max="10" value="3.0" step="0.1" class="w-full cold-range" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Spesifikasi Tiub Fizikal -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Diameter Tiub (OD)</label>
+              <select id="tubeOD" class="w-full text-[11px] border border-slate-300 rounded-md px-2 py-1 bg-white">
+                <option value="0.016">16 mm (5/8")</option>
+                <option value="0.019" selected>19 mm (3/4")</option>
+                <option value="0.0254">25.4 mm (1.0")</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Bilangan Tiub (N<sub>t</sub>)</label>
+              <select id="tubeCount" class="w-full text-[11px] border border-slate-300 rounded-md px-2 py-1 bg-white">
+                <option value="16">16 Tiub</option>
+                <option value="32" selected>32 Tiub</option>
+                <option value="64">64 Tiub</option>
+                <option value="128">128 Tiub</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kotak Diagnosis / Sanity Check -->
+        <div id="diagnosisBox" class="mt-auto p-3 rounded-lg border text-xs leading-relaxed"></div>
+      </section>
+
+      <!-- ZON TENGAH: Kanvas Simulasi 2D Masa Nyata + Prob Maya -->
+      <section class="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Visualisasi Aliran Penukar Haba &amp; Fluks Tempatan (2D)</span>
+          <div class="flex items-center gap-1.5">
+            <span id="configBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Berlawanan</span>
+            <span id="statusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">Sah &amp; Optimum</span>
+          </div>
+        </div>
+        <div class="relative w-full flex-1 min-h-[420px] lg:min-h-[540px] border border-slate-200 rounded-lg overflow-hidden cursor-crosshair">
+          <canvas id="simCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 mt-2 px-1">
+          <span>Tip: Gerakkan kursor sepanjang tiub untuk <strong>Prob Suhu T<sub>h</sub>(x), T<sub>c</sub>(x) &amp; Fluks q"(x)</strong></span>
+          <span id="fFactorLabel" class="font-mono text-slate-700 font-semibold">F = 1.00</span>
+        </div>
+      </section>
+
+      <!-- ZON KANAN: 2 Graf Analitikal + Kad Metrik Gelap -->
+      <section class="lg:col-span-3 flex flex-col gap-3">
+        <!-- Graf 1: Profil Suhu Analitikal T(x) -->
+        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+          <div class="flex justify-between items-center mb-1">
+            <h3 class="text-xs font-bold text-slate-700">Profil Suhu Analitikal T(x)</h3>
+            <span id="chart1Meta" class="text-[10px] font-mono font-semibold text-indigo-600">ΔT₁ | ΔT₂</span>
+          </div>
+          <canvas id="chartTemp" height="130" class="w-full"></canvas>
+          <p id="chart1Caption" class="text-[10px] text-slate-500 mt-1 leading-tight">Teduhan = daya pemandu ΔT(x) sepanjang x/L.</p>
+        </div>
+
+        <!-- Graf 2: Taburan Fluks Haba Tempatan q"(x) vs AMTD -->
+        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+          <div class="flex justify-between items-center mb-1">
+            <h3 class="text-xs font-bold text-slate-700">Fluks Haba Tempatan q"(x)</h3>
+            <span id="chart2Meta" class="text-[10px] font-mono font-semibold text-amber-600">Ralat AMTD: -</span>
+          </div>
+          <canvas id="chartFlux" height="125" class="w-full"></canvas>
+          <p class="text-[10px] text-slate-500 mt-1 leading-tight">Garis putus merah = anggaran AMTD (sentiasa ≥ LMTD sebenar).</p>
+        </div>
+
+        <!-- Kad Metrik Kejuruteraan Gelap -->
+        <div class="bg-slate-900 text-slate-100 rounded-xl p-3.5 shadow-sm flex-1 flex flex-col justify-between">
+          <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Output Reka Bentuk &amp; Kos</span>
+            <span id="metricModeTag" class="text-[11px] font-mono bg-slate-800 px-2 py-0.5 rounded text-slate-300">LMTD</span>
+          </div>
+
+          <div id="quizMetricsBox" class="hidden my-auto py-6 text-center space-y-2">
+            <div class="text-xs font-bold text-amber-300 uppercase">Mod Uji Pemahaman Aktif</div>
+            <p class="text-[11px] text-slate-300">Kira ΔT₁, ΔT₂, LMTD, Faktor F, Luas A dan Panjang Tiub L secara manual dahulu.</p>
+            <button id="btnRevealQuick" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg">Dedah Keputusan</button>
+          </div>
+
+          <div id="liveMetricsBox" class="space-y-1.5 text-xs font-mono">
+            <div class="flex justify-between"><span class="text-slate-400">ΔT₁ | ΔT₂</span><span id="mDTs" class="font-bold text-white">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">LMTD (ΔT<sub>lm</sub>)</span><span id="mLMTD" class="font-bold text-amber-300">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Faktor F (P, R)</span><span id="mF" class="font-bold text-purple-300">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">AMTD | Ralat</span><span id="mAMTD" class="text-slate-200">-</span></div>
+            <div class="flex justify-between pt-1.5 border-t border-slate-800"><span id="mAreaLbl" class="text-slate-300">Luas Diperlukan (A)</span><span id="mArea" class="font-bold text-emerald-400">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-300">Panjang Tiub (L)</span><span id="mLength" class="font-bold text-cyan-300">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-300">Beban Haba (Q̇)</span><span id="mQOut" class="font-bold text-rose-400">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-300">Anggaran Kos</span><span id="mCost" class="font-bold text-amber-300">-</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 2: PENGIRAAN LANGKAH DEMI LANGKAH -->
+    <section id="tab-calc" class="hidden space-y-3">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h2 class="text-sm md:text-base font-bold text-slate-900">Pecahan Pengiraan Penukar Haba (Langkah demi Langkah)</h2>
+            <p class="text-xs text-slate-500">Semua nilai dikemas kini secara langsung mengikut mod (LMTD / ε-NTU) dan konfigurasi semasa.</p>
+          </div>
+          <button data-goto="sim" class="goto-btn text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-100">
+            ← Ubah Parameter di Simulasi
+          </button>
+        </div>
+        <div id="calcContent" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BANDINGKAN ALIRAN & KONTEKS P&P -->
+    <section id="tab-compare" class="hidden space-y-3">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 md:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h2 class="text-sm md:text-base font-bold text-slate-900">Perbandingan Susunan Aliran, Ralat AMTD &amp; Impak Kos (RM)</h2>
+            <p class="text-xs text-slate-500">Lihat bagaimana pilihan aliran mengubah saiz fizikal penukar haba (A, L) dan kos bahan pada suhu yang sama.</p>
+          </div>
+          <button data-goto="sim" class="goto-btn text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-100">
+            ← Kembali ke Simulasi
+          </button>
+        </div>
+        <div id="compareContent" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: NOTA TEORI -->
+    <section id="tab-notes" class="hidden space-y-3">
+      <div class="bg-white border border-slate-200 rounded-xl p-5 md:p-6 shadow-sm space-y-5">
+        <header class="border-b border-slate-100 pb-3">
+          <h2 class="text-base md:text-lg font-bold text-slate-900">Nota Teori Analisis Penukar Haba (LMTD &amp; ε-NTU)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Rujukan ringkas konsep teras pemindahan haba peringkat sarjana muda (Incropera &amp; Çengel).</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-rose-50/70 p-4 rounded-xl border border-rose-200">
+            <h3 class="text-xs font-bold text-rose-800 uppercase tracking-wider mb-2">1. Isu "Temperature Cross"</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              Pada <strong>aliran selari</strong>, suhu keluar bendalir sejuk (T<sub>c,out</sub>) tidak boleh sesekali melebihi suhu keluar bendalir panas (T<sub>h,out</sub>) kerana ia melanggar Hukum Termodinamik Kedua. Sebaliknya, pada <strong>aliran berlawanan</strong>, <em>temperature cross</em> adalah sah dan membolehkan pemulihan haba maksimum.
+            </p>
+          </div>
+          <div class="bg-amber-50/70 p-4 rounded-xl border border-amber-200">
+            <h3 class="text-xs font-bold text-amber-800 uppercase tracking-wider mb-2">2. Mengapa AMTD Gagal?</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              Perbezaan suhu ΔT(x) menyusut secara <strong>eksponen</strong> sepanjang tiub, bukan linear. Purata aritmetik (AMTD) sentiasa lebih besar atau sama dengan LMTD (AMTD ≥ LMTD). Menggunakan AMTD akan menghasilkan luas permukaan A yang <strong>terkurang saiz (under-sized)</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-purple-50/70 p-4 rounded-xl border border-purple-200">
+            <h3 class="text-xs font-bold text-purple-800 uppercase tracking-wider mb-2">3. Faktor Pembetulan F(P, R)</h3>
+            <p class="text-xs text-slate-700 leading-relaxed mb-2">
+              Bagi penukar haba <strong>1-Shell, 2n-Tube Pass</strong>, aliran ialah gabungan selari dan berlawanan. Oleh itu, Q̇ = U · A · F · ΔT<sub>lm,CF</sub> di mana F ≤ 1.00 bergantung kepada keberkesanan suhu P dan nisbah kapasiti R.
+            </p>
+            <p class="text-[11px] font-semibold text-purple-900">
+              Had Kejuruteraan: Jika F &lt; 0.75, lengkung F jatuh terlalu curam (tidak stabil) — jurutera mesti menambah bilangan laluan kerang (shell pass).
+            </p>
+          </div>
+          <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200">
+            <h3 class="text-xs font-bold text-emerald-800 uppercase tracking-wider mb-2">4. Bila Guna LMTD vs. ε-NTU?</h3>
+            <ul class="text-xs text-slate-700 list-disc pl-4 space-y-1">
+              <li><strong>Kaedah LMTD (Mod Reka Bentuk):</strong> Paling sesuai apabila keempat-empat suhu masuk &amp; keluar diketahui dan kita ingin mencari <strong>luas A</strong>.</li>
+              <li><strong>Kaedah ε-NTU (Mod Analisis / Rating):</strong> Paling sesuai apabila saiz <strong>A</strong> sedia ada diketahui dan kita ingin meramal <strong>suhu keluar &amp; beban haba Q̇</strong> tanpa lelaran cuba-jaya.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
