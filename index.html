@@ -41,6 +41,10 @@
           <input type="checkbox" id="toggleFlux" checked class="rounded text-blue-600" />
           Anak Panah Fluks
         </label>
+        <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer bg-slate-100 px-2.5 py-1.5 rounded-lg">
+          <input type="checkbox" id="toggleProbe" checked class="rounded text-blue-600" />
+          Prob Maya
+        </label>
         <button id="btnFullscreen" class="text-xs font-semibold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700 transition">
           Skrin Penuh ↗
         </button>
@@ -273,44 +277,79 @@
         <div id="diagnosisBox" class="mt-auto p-3 rounded-lg border text-xs leading-relaxed"></div>
       </section>
 
-      <!-- ZON TENGAH: Kanvas Simulasi 2D Masa Nyata + Prob Maya -->
+      <!-- ZON TENGAH: Kanvas Simulasi 2D / Fokus Graf Besar -->
       <section class="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Visualisasi Aliran Penukar Haba &amp; Fluks Tempatan (2D)</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span id="centerTitle" class="text-xs font-bold uppercase tracking-wider text-slate-500">Visualisasi Aliran 2D</span>
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+              <button data-center-view="sim" class="center-view-btn px-2.5 py-1 text-[11px] font-bold rounded-md bg-blue-600 text-white shadow-xs transition">Aliran 2D</button>
+              <button data-center-view="charts" class="center-view-btn px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-600 hover:bg-slate-200/70 transition">Fokus Graf</button>
+            </div>
+          </div>
           <div class="flex items-center gap-1.5">
             <span id="configBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Berlawanan</span>
             <span id="statusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">Sah &amp; Optimum</span>
           </div>
         </div>
-        <div class="relative w-full flex-1 min-h-[420px] lg:min-h-[540px] border border-slate-200 rounded-lg overflow-hidden cursor-crosshair">
+
+        <!-- Paparan 1: Kanvas Aliran 2D -->
+        <div id="centerSimWrapper" class="relative w-full flex-1 min-h-[420px] lg:min-h-[540px] border border-slate-200 rounded-lg overflow-hidden cursor-crosshair">
           <canvas id="simCanvas" class="w-full h-full block"></canvas>
         </div>
+
+        <!-- Paparan 2: Fokus Graf Besar (Profil Suhu + Fluks / ε-NTU) -->
+        <div id="centerChartsWrapper" class="hidden flex-1 flex flex-col gap-3 min-h-[420px] lg:min-h-[540px]">
+          <div class="flex-1 bg-slate-50/70 border border-slate-200 rounded-lg p-3 flex flex-col">
+            <div class="flex justify-between items-center mb-1">
+              <h3 class="text-xs font-bold text-slate-800">Profil Suhu Analitikal T<sub>h</sub>(x) &amp; T<sub>c</sub>(x)</h3>
+              <span id="centerChart1Meta" class="text-[11px] font-mono font-semibold text-indigo-600">ΔT₁ | ΔT₂</span>
+            </div>
+            <div class="flex-1 min-h-[200px] relative">
+              <canvas id="centerChartTemp" class="w-full h-full block cursor-crosshair"></canvas>
+            </div>
+            <p class="text-[10.5px] text-slate-500 mt-1">Teduhan = daya pemandu terma ΔT(x) sepanjang panjang tiub x/L.</p>
+          </div>
+          <div class="flex-1 bg-slate-50/70 border border-slate-200 rounded-lg p-3 flex flex-col">
+            <div class="flex justify-between items-center mb-1">
+              <h3 id="centerChart2Title" class="text-xs font-bold text-slate-800">Fluks Haba Tempatan q"(x)</h3>
+              <span id="centerChart2Meta" class="text-[11px] font-mono font-semibold text-amber-600">Ralat AMTD: -</span>
+            </div>
+            <div class="flex-1 min-h-[195px] relative">
+              <canvas id="centerChartFlux" class="w-full h-full block cursor-crosshair"></canvas>
+            </div>
+            <p id="centerChart2Caption" class="text-[10.5px] text-slate-500 mt-1">Garis putus merah = anggaran AMTD (sentiasa ≥ LMTD sebenar).</p>
+          </div>
+        </div>
+
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 mt-2 px-1">
-          <span>Tip: Gerakkan kursor sepanjang tiub untuk <strong>Prob Suhu T<sub>h</sub>(x), T<sub>c</sub>(x) &amp; Fluks q"(x)</strong></span>
+          <span id="centerTipText">Tip: Gerakkan kursor sepanjang tiub untuk <strong>Prob Suhu T<sub>h</sub>(x), T<sub>c</sub>(x) &amp; Fluks q"(x)</strong></span>
           <span id="fFactorLabel" class="font-mono text-slate-700 font-semibold">F = 1.00</span>
         </div>
       </section>
 
       <!-- ZON KANAN: 2 Graf Analitikal + Kad Metrik Gelap -->
       <section class="lg:col-span-3 flex flex-col gap-3">
-        <!-- Graf 1: Profil Suhu Analitikal T(x) -->
-        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-          <div class="flex justify-between items-center mb-1">
-            <h3 class="text-xs font-bold text-slate-700">Profil Suhu Analitikal T(x)</h3>
-            <span id="chart1Meta" class="text-[10px] font-mono font-semibold text-indigo-600">ΔT₁ | ΔT₂</span>
+        <div id="rightChartsWrapper" class="flex flex-col gap-3">
+          <!-- Graf 1: Profil Suhu Analitikal T(x) -->
+          <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+            <div class="flex justify-between items-center mb-1">
+              <h3 class="text-xs font-bold text-slate-700">Profil Suhu Analitikal T(x)</h3>
+              <span id="chart1Meta" class="text-[10px] font-mono font-semibold text-indigo-600">ΔT₁ | ΔT₂</span>
+            </div>
+            <canvas id="chartTemp" height="130" class="w-full"></canvas>
+            <p id="chart1Caption" class="text-[10px] text-slate-500 mt-1 leading-tight">Teduhan = daya pemandu ΔT(x) sepanjang x/L.</p>
           </div>
-          <canvas id="chartTemp" height="130" class="w-full"></canvas>
-          <p id="chart1Caption" class="text-[10px] text-slate-500 mt-1 leading-tight">Teduhan = daya pemandu ΔT(x) sepanjang x/L.</p>
-        </div>
 
-        <!-- Graf 2: Taburan Fluks Haba Tempatan q"(x) vs AMTD -->
-        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-          <div class="flex justify-between items-center mb-1">
-            <h3 id="chart2Title" class="text-xs font-bold text-slate-700">Fluks Haba Tempatan q"(x)</h3>
-            <span id="chart2Meta" class="text-[10px] font-mono font-semibold text-amber-600">Ralat AMTD: -</span>
+          <!-- Graf 2: Taburan Fluks Haba Tempatan q"(x) vs AMTD -->
+          <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+            <div class="flex justify-between items-center mb-1">
+              <h3 id="chart2Title" class="text-xs font-bold text-slate-700">Fluks Haba Tempatan q"(x)</h3>
+              <span id="chart2Meta" class="text-[10px] font-mono font-semibold text-amber-600">Ralat AMTD: -</span>
+            </div>
+            <canvas id="chartFlux" height="125" class="w-full"></canvas>
+            <p id="chart2Caption" class="text-[10px] text-slate-500 mt-1 leading-tight">Garis putus merah = anggaran AMTD (sentiasa ≥ LMTD sebenar).</p>
           </div>
-          <canvas id="chartFlux" height="125" class="w-full"></canvas>
-          <p id="chart2Caption" class="text-[10px] text-slate-500 mt-1 leading-tight">Garis putus merah = anggaran AMTD (sentiasa ≥ LMTD sebenar).</p>
         </div>
 
         <!-- Kad Metrik Kejuruteraan Gelap -->

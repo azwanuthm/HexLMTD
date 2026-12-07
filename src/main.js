@@ -43,6 +43,18 @@ const els = {
   ratingInputsBox: document.getElementById('ratingInputsBox'),
   toggleCallouts: document.getElementById('toggleCallouts'),
   toggleFlux: document.getElementById('toggleFlux'),
+  toggleProbe: document.getElementById('toggleProbe'),
+  centerTitle: document.getElementById('centerTitle'),
+  centerSimWrapper: document.getElementById('centerSimWrapper'),
+  centerChartsWrapper: document.getElementById('centerChartsWrapper'),
+  rightChartsWrapper: document.getElementById('rightChartsWrapper'),
+  centerChartTemp: document.getElementById('centerChartTemp'),
+  centerChartFlux: document.getElementById('centerChartFlux'),
+  centerChart1Meta: document.getElementById('centerChart1Meta'),
+  centerChart2Title: document.getElementById('centerChart2Title'),
+  centerChart2Meta: document.getElementById('centerChart2Meta'),
+  centerChart2Caption: document.getElementById('centerChart2Caption'),
+  centerTipText: document.getElementById('centerTipText'),
   customBadge: document.getElementById('customBadge'),
   diagnosisBox: document.getElementById('diagnosisBox'),
   configBadge: document.getElementById('configBadge'),
@@ -92,6 +104,8 @@ let isPaused = false;
 let quizMode = false;
 let lastParams = null;
 let lastRes = null;
+let centerView = 'sim';
+let graphProbeXi = null;
 
 const sim = new HexLMTDSim(document.getElementById('simCanvas'));
 
@@ -452,7 +466,7 @@ function update() {
   syncQuizUI();
 
   if (activeTab === 'sim') {
-    renderHexCharts(els, params, res, quizMode);
+    renderHexCharts(els, params, res, quizMode, { centerView, showProbe: els.toggleProbe.checked, graphProbeXi });
   } else if (activeTab === 'calc') {
     renderCalculationTab(params, res);
   } else if (activeTab === 'compare') {
@@ -462,6 +476,7 @@ function update() {
   sim.updateState(params, res, {
     showCallouts: els.toggleCallouts.checked,
     showFlux: els.toggleFlux.checked,
+    showProbe: els.toggleProbe.checked,
     isPaused,
     quizMode
   });
@@ -475,7 +490,7 @@ function update() {
   });
 });
 
-['toggleCallouts', 'toggleFlux', 'useFoulingCalc', 'sliderHi', 'sliderHo', 'sliderRf'].forEach(id => {
+['toggleCallouts', 'toggleFlux', 'toggleProbe', 'useFoulingCalc', 'sliderHi', 'sliderHo', 'sliderRf'].forEach(id => {
   els[id].addEventListener('input', update);
 });
 
@@ -546,8 +561,63 @@ document.getElementById('btnFullscreen').addEventListener('click', () => {
   window.open(window.location.href, '_blank');
 });
 
+function syncCenterView() {
+  const isCharts = centerView === 'charts';
+  els.centerSimWrapper.classList.toggle('hidden', isCharts);
+  els.centerChartsWrapper.classList.toggle('hidden', !isCharts);
+  els.rightChartsWrapper.classList.toggle('hidden', isCharts);
+  els.centerTitle.textContent = isCharts ? 'Fokus Graf Analitikal' : 'Visualisasi Aliran 2D';
+  els.centerTipText.innerHTML = isCharts
+    ? 'Tip: Gerakkan kursor di atas graf besar untuk <strong>Prob Maya Interaktif</strong> (jika Prob Maya aktif)'
+    : 'Tip: Gerakkan kursor sepanjang tiub untuk <strong>Prob Suhu T<sub>h</sub>(x), T<sub>c</sub>(x) &amp; Fluks q"(x)</strong>';
+
+  document.querySelectorAll('.center-view-btn').forEach(btn => {
+    const active = btn.dataset.centerView === centerView;
+    btn.className = active
+      ? 'center-view-btn px-2.5 py-1 text-[11px] font-bold rounded-md bg-blue-600 text-white shadow-xs transition'
+      : 'center-view-btn px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-600 hover:bg-slate-200/70 transition';
+  });
+
+  if (!isCharts) {
+    setTimeout(() => { sim.resize(); update(); }, 20);
+  } else {
+    setTimeout(() => update(), 20);
+  }
+}
+
+document.querySelectorAll('.center-view-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    centerView = btn.dataset.centerView;
+    syncCenterView();
+  });
+});
+
+// Prob Maya interaktif pada Graf Fokus Besar (Zon Tengah)
+[els.centerChartTemp, els.centerChartFlux].forEach(c => {
+  c.addEventListener('mousemove', (e) => {
+    if (centerView !== 'charts' || !els.toggleProbe.checked || !lastParams || !lastRes) return;
+    const rect = c.getBoundingClientRect();
+    const padL = 48, padR = 24;
+    const xi = (e.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
+    graphProbeXi = (xi >= 0 && xi <= 1) ? xi : null;
+    renderHexCharts(els, lastParams, lastRes, quizMode, { centerView, showProbe: true, graphProbeXi });
+  });
+  c.addEventListener('mouseleave', () => {
+    if (graphProbeXi !== null && lastParams && lastRes) {
+      graphProbeXi = null;
+      renderHexCharts(els, lastParams, lastRes, quizMode, { centerView, showProbe: els.toggleProbe.checked, graphProbeXi: null });
+    }
+  });
+});
+
+window.addEventListener('resize', () => {
+  if (activeTab === 'sim' && centerView === 'charts' && lastParams && lastRes) {
+    renderHexCharts(els, lastParams, lastRes, quizMode, { centerView, showProbe: els.toggleProbe.checked, graphProbeXi });
+  }
+});
+
 function loop() {
-  if (activeTab === 'sim') sim.draw();
+  if (activeTab === 'sim' && centerView === 'sim') sim.draw();
   requestAnimationFrame(loop);
 }
 

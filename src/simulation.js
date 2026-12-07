@@ -31,7 +31,7 @@ export class HexLMTDSim {
     this.coldParticles = [];
     this.params = null;
     this.results = null;
-    this.options = { showCallouts: true, showFlux: true, isPaused: false, quizMode: false };
+    this.options = { showCallouts: true, showFlux: true, showProbe: true, isPaused: false, quizMode: false };
     this.time = 0;
     this.pointer = { active: false, x: 0, y: 0 };
 
@@ -119,7 +119,7 @@ export class HexLMTDSim {
     if (options.showCallouts) {
       this.drawFloatingCards(W, H, b, results, options.quizMode);
     }
-    if (this.pointer.active) {
+    if (this.pointer.active && options.showProbe) {
       this.drawProbe(this.pointer.x, this.pointer.y, W, H, b);
     }
   }
